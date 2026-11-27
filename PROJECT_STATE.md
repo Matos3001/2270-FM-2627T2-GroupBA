@@ -101,8 +101,9 @@ and 2000-09, project copied out of OneDrive into this git repo.
    selectable, user wants GDX or 60/40 ACWI/AGG as choices); confirm the design history with all members; ask Moodle
    about AI strategy ideas.
 3. Verify HQs of Alacer, Centamin, Tahoe, Gatos against filings (user said later).
-4. Repo (in progress): local git repo here → user creates an empty PRIVATE GitHub repo on github.com, Claude adds the
-   remote and pushes (Git Credential Manager sign-in in the browser, by the user). Then set `REPO_RAW_URL`, the user
+4. Repo: DONE — private GitHub repo https://github.com/Matos3001/2270-FM-2627T2-GroupBA (branch `main`, pushed
+   2026-11-27; commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>`, set for this repo only;
+   Git Credential Manager holds the sign-in). Next: set `REPO_RAW_URL`, the user
    creates a read-only token for graders (Colab secret `GITHUB_TOKEN`), fresh Colab run with only the token,
    Streamlit Community Cloud deploy (private repo → private app by default; invite graders by email; one private app
    per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),
