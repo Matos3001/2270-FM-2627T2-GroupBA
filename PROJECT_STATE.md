@@ -31,6 +31,10 @@ Commands (PowerShell, from the repo root): `.venv\Scripts\python.exe -m pytest -
 (~2 min). Python 3.12 venv in `.venv` (git-ignored; rebuild with `python -m venv .venv` + both requirements files).
 Git is installed per user (`%LOCALAPPDATA%\Programs\Git`, no admin rights on this PC); no GitHub CLI.
 
+Fund name (proposed 2026-11-27, group to confirm): **NoSBE Bullion & Bond** (was the working title "Gold Miners & Treasuries"). Used in the app's tab
+title and masthead, the notebook title, README. Not renamed (manual, outside the code): the Streamlit URL goldminers.streamlit.app, the GitHub
+repository 2270-FM-2627T2-GroupBA and the local folder `fm-gold-miners`.
+
 ## Strategy and data (all group decisions)
 40% miners / 60% IEF · **10 largest by market cap**, **equal weight** · **quarterly** rebalancing · GDX-style universe
 (gold + silver miners + royalty/streaming + developers) · **developed-market HQ only** (MSCI list incl. **Hong Kong**,

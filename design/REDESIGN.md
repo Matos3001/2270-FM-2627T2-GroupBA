@@ -1,4 +1,4 @@
-# Gold Miners & Treasuries: visual redesign
+# NoSBE Bullion & Bond: visual redesign
 
 Scope: the look of `code/app.py` (Streamlit 1.67, plotly 7.2) and of the matplotlib figures in `build_notebook.py` / `FM_backtest.ipynb`. Design only: no strategy, data or method changes. The static mockup is `mockup.html` in this folder; it uses placeholder data.
 
@@ -152,7 +152,7 @@ Red and green never fill chart areas. They appear only as delta text, so they ca
 
 ### First screen (above the fold, desktop)
 
-1. **Masthead.** Eyebrow "Systematic equity & Treasury strategy · Nova SBE 2270 Financial Modeling", serif title "Gold Miners & Treasuries", then a one-sentence lede generated from the settings, as today's caption but shorter. The fee and period move to chips.
+1. **Masthead.** Eyebrow "Systematic equity & Treasury strategy · Nova SBE 2270 Financial Modeling", serif title "NoSBE Bullion & Bond", then a one-sentence lede generated from the settings, as today's caption but shorter. The fee and period move to chips.
 2. **Chips row.** `✓ Fund default design` (green) or `Custom design · Reset` (amber) · `Simulated past performance` · `Feb 2000 – Oct 2026 · monthly, USD` · `Net of 0.15% fee and trading costs`.
 3. **KPI strip, six bordered tiles.** CAGR · Volatility · Sharpe · Alpha (annual) · Beta · Max drawdown. Each tile shows the **strategy value large**, then "Bmk x" with a delta chip. Use Alpha's compare line for the t-stat with a "not sig. at 5%" chip when |t| < 1.96. Volatility and beta deltas are neutral grey. Use a horizontal wrapping container: 6 tiles across on desktop, 3 on a laptop, 2 on a phone. One caption below names the benchmark.
 4. **Tabs**, Overview open by default.
@@ -486,7 +486,7 @@ show(fig, height=380)
 st.html(f"""
 <div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.65;font-weight:600">
   Systematic equity &amp; Treasury strategy · Nova SBE 2270 Financial Modeling</div>""")
-st.title("Gold Miners & Treasuries")     # headingFont = Source Serif 4
+st.title("NoSBE Bullion & Bond")     # headingFont = Source Serif 4
 st.markdown(lede)                         # one sentence built from the settings
 chips = [":green-badge[✓ Fund default design]" if is_default else ":orange-badge[Custom design]",
          ":orange-badge[Simulated past performance]",
