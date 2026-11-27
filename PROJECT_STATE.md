@@ -92,6 +92,17 @@ https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo (updated 2026-11-27: restored 
 redesign done). Later the same day: live light/dark switching, parameter study restored to in 2010-17 / out 2018-26
 and 2000-09, project copied out of OneDrive into this git repo.
 
+## Group decisions recorded 2026-11-27 (user)
+- Strategy stays as is: 40% miners, N=10, equal weight, silver kept (GDX holds silver miners). Changes only if
+  colleagues raise design-based reasons. No AI strategy suggestions.
+- When FTSE Gold Mines TR USD is added (pending export), it replaces GDX as the parameter study's stand-in when
+  the peer fund (Konwave) is the chosen benchmark. It is NOT used as the pre-May-2006 GDX stand-in: the self-built index stays (user: "I like how it is now").
+  FTSE Gold Mines rules: inclusion/removal by mined-gold revenue share and actual gold production, so pure
+  silver miners and royalty companies are generally outside it (GDX holds both).
+- HQs per user: Alacer and Centamin US, Tahoe and Gatos Canada (all developed markets, so no effect on the
+  universe or results; `UNIVERSE` in core.py still lists Centamin UK, Alacer Canada, Gatos/Tahoe US).
+- Notebook polishing later (possibly a Sonnet session); merging the new export later, when the user downloads it.
+
 ## NEXT (in order)
 1. **User:** small Morningstar export — FTSE Gold Mines TR USD (index; ID from Direct; use TBD: comparator and/or pre-2006 GDX stand-in), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
    `0P00009MDB`, Sons of Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, + a 3-month T-bill
@@ -107,6 +118,11 @@ and 2000-09, project copied out of OneDrive into this git repo.
    Streamlit Community Cloud: DEPLOYED 2026-11-27 at https://goldminers.streamlit.app/ (private repo → private app by default; invite graders by email; one private app
    per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),
    fill notebook placeholders (`<group name>`, `<names>`, APP_URL, REPO_URL in build_notebook.py).
+4b. LATER (user): two repositories so graders can open the code without GitHub accounts: keep THIS repo
+   private as the data repo (CSV is in its history, so it can never go public); create a NEW public code repo
+   with fresh history and no data (`morningstar/*.csv` git-ignored there); point `REPO_RAW_URL` at the data
+   repo; Streamlit Cloud deploys from the code repo with `GITHUB_TOKEN` as a Streamlit secret; graders get the
+   token for Colab; the public notebook's outputs are derived data (user judged low risk).
 5. Remaining presentation polish: more notebook tables via `table()`, a key-results table at the top of the notebook,
    concentration measure + holdings table + regime table for the prospectus; rewrite or drop `check_universe.py`.
 6. Prospectus (later): 7 pages; needs client, assets, rule, results with interpretation, costs, risks, data, AI box.
