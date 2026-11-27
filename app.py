@@ -15,7 +15,7 @@ import streamlit as st
 
 import core
 
-st.set_page_config(page_title="Gold Miners & Treasuries", page_icon=":material/insights:", layout="wide")
+st.set_page_config(page_title="Gold Miners & Treasuries", page_icon="⛏️", layout="wide")
 
 # ---------------------------------------------------------------- look (see .streamlit/config.toml)
 # One plotly template for every chart and one fixed style per series (core.SERIES), so a series has the
