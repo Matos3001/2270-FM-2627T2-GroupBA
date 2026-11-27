@@ -1,4 +1,4 @@
-"""Streamlit app: NoSBE Bullion & Bond strategy explorer.
+"""Streamlit app: NovaSBE Bullion & Bond strategy explorer.
 
 Uses core.py, the same code as the notebook. Run from this folder (so .streamlit/config.toml, the
 theme, is used):  streamlit run app.py
@@ -15,7 +15,7 @@ import streamlit as st
 
 import core
 
-st.set_page_config(page_title="NoSBE Bullion & Bond", page_icon="⛏️", layout="wide")
+st.set_page_config(page_title="NovaSBE Bullion & Bond", page_icon="⛏️", layout="wide")
 
 # ---------------------------------------------------------------- look (see .streamlit/config.toml)
 # One plotly template for every chart and one fixed style per series (core.SERIES), so a series has the
@@ -386,7 +386,7 @@ series_full = pd.concat([strat_full, core.benchmarks(data, months_all, freq=freq
 
 # ---------------------------------------------------------------- masthead and key results
 st.html('<div class="eyebrow">Systematic equity &amp; Treasury strategy · Nova SBE 2270 Financial Modeling</div>')
-st.title("NoSBE Bullion & Bond", anchor=False)   # the only st. heading: headingFont (serif) is for this
+st.title("NovaSBE Bullion & Bond", anchor=False)   # the only st. heading: headingFont (serif) is for this
 bond_txt = bond if isinstance(bond, str) else " + ".join(f"{w:.0%} {b}" for b, w in bond)
 st.markdown(f"{miner_pct}% in the {n} largest gold{' and silver' if include_silver else ''} miners "
             f"({'developed-market HQ' if markets == 'developed' else 'incl. emerging-market HQs'}, "

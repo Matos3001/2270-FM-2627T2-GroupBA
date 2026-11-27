@@ -1,4 +1,4 @@
-# NoSBE Bullion & Bond: strategy explorer
+# NovaSBE Bullion & Bond: strategy explorer
 
 Streamlit app and backtest notebook for the 2270 Financial Modeling group assignment.
 

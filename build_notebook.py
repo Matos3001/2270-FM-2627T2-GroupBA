@@ -30,7 +30,7 @@ def ref(key):
 
 
 cells = [
-    md(f"""# NoSBE Bullion & Bond: Strategy Backtest
+    md(f"""# NovaSBE Bullion & Bond: Strategy Backtest
 **2270 Financial Modeling: Group Assignment**
 
 Moodle group: *[group name]* · Members: *[names]*
