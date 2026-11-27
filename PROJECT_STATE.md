@@ -1,6 +1,6 @@
 # Project state (handoff) — FM 2270 group assignment, gold-miner strategy
 
-Last updated: 2026-11-27 (notebook presentation polish added at the end; see 'Notebook structure'). Read this first.
+Last updated: 2026-11-27 (notebook polish + gold-tinted light mode in the app). Read this first.
 
 ## Assignment (`2270_FM_group_assignment_v2.pdf`, kept outside the repo in the course folder)
 Prospectus PDF (≤7 content pages incl. references and app evidence; group name + members; **later**) + Jupyter
@@ -16,7 +16,7 @@ private-key API or a GitHub-hosted file "as long as a TA can run your code on th
 |---|---|
 | `core.py` | Single source of truth (copied verbatim into the notebook): universe + Morningstar loader/cleaning, Yahoo loader, NumPy `backtest`, `benchmarks`/`mix_returns`, `param_study`/`above_median_both`, metrics, presentation constants (`SERIES`, `SEMANTIC`, `DIVERGING`, `SEQUENTIAL`, `MPL_RC`). |
 | `build_notebook.py` | Generates `FM_backtest.ipynb` (core pasted verbatim; a test checks sync). Rebuild after every core change, then re-execute. |
-| `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. A Period bar (1Y-20Y / Since, plus an Ending month) windows the whole page except the parameter study; the 2000 run is sliced, not relaunched; trailing returns count back from the ending month. |
+| `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light mode is a warm gold-tinted off-white (page #FAF5E4, cards #FFFCF2; `.streamlit/config.toml` + `PAGE_LIGHT` in app.py). Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. A Period bar (1Y-20Y / Since, plus an Ending month) windows the whole page except the parameter study; the 2000 run is sliced, not relaunched; trailing returns count back from the ending month. |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI coding agent working here (CLAUDE.md imports AGENTS.md). |
 | `tests/test_core.py` | 58 tests (fast engine == verbatim reference engine, loader on fake exports, stale lines, T-bill row, OLS closed form, quarterly mixes, late series, series styles, ...). |
 | `tests/test_notebook.py` | 4 presentation tests: code cells compile, every table goes through `table()`, and (if the notebook is executed) no errors/stderr, 6+ figures, headline numbers in Table 1. |
@@ -118,7 +118,7 @@ hard-coded in a markdown cell. 22 tables, 8 figures. Concentration/holdings/regi
 of a future "Assumptions" table; it is not used by the notebook yet.
 
 ## NEXT (in order)
-1. **User:** small Morningstar export — FTSE Gold Mines TR USD (index; ID from Direct; use TBD: comparator and/or pre-2006 GDX stand-in), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
+1. **User:** small Morningstar export — Polyus (London GDR or any line with USD returns; the Moscow line 0P0000VPDO is empty) and Polymetal (LSE line), both emerging-HQ so only the incl.-emerging variants are affected; FTSE Gold Mines TR USD (index; ID from Direct; use TBD: comparator and/or pre-2006 GDX stand-in), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
    `0P00009MDB`, Sons of Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, + a 3-month T-bill
    index; then merge (map in `MS_TICKERS`/`MS_SAME`), convert to CSV, re-run, update the report doc.
 2. **Group decisions open:** keep the 40%/N=10 design or change (would make the out-of-sample periods in-sample;

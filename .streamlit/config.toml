@@ -16,13 +16,13 @@ showSidebarBorder = true
 
 [theme.light]
 primaryColor = "#1C5CAB"
-backgroundColor = "#FBFBF9"
-secondaryBackgroundColor = "#F3F2EE"
+backgroundColor = "#FAF5E4"
+secondaryBackgroundColor = "#F2E9CC"
 textColor = "#1B1B19"
 linkColor = "#1C5CAB"
-borderColor = "#E1E0D9"
-dataframeBorderColor = "#E8E7E1"
-dataframeHeaderBackgroundColor = "#F3F2EE"
+borderColor = "#E3D7AE"
+dataframeBorderColor = "#E8DDB8"
+dataframeHeaderBackgroundColor = "#F2E9CC"
 greenColor = "#006300"
 redColor = "#B42318"
 chartCategoricalColors = ["#2A78D6", "#3D3C39", "#E34948", "#EDA100", "#1BAF7A", "#898781"]

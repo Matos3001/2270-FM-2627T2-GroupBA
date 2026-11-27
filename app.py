@@ -27,8 +27,8 @@ st.set_page_config(page_title="Gold Miners & Treasuries", page_icon=":material/i
 # charts are drawn in their light colours and CHART_CSS swaps each one for its dark twin in dark mode.
 C = core.SEMANTIC["light"]          # the colours charts are drawn with
 FONT = "Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif"
-TOK = {"light": {"pos-bg": "#E7F3E7", "neg-bg": "#FBEAE8", "neu-bg": "#EFEEE9", "warn": "#8A5A00",
-                 "warn-bg": "#FDF3DC", "border-strong": "#C3C2B7", "surface-2": "#F3F2EE"},
+TOK = {"light": {"pos-bg": "#E7F3E7", "neg-bg": "#FBEAE8", "neu-bg": "#F0E8D2", "warn": "#8A5A00",
+                 "warn-bg": "#FBEBC4", "border-strong": "#CDBF8E", "surface-2": "#F2E9CC"},
        "dark": {"pos-bg": "#16301C", "neg-bg": "#3A1A17", "neu-bg": "#2A2A27", "warn": "#F0B429",
                 "warn-bg": "#3A2E12", "border-strong": "#45453F", "surface-2": "#1F1F1D"}}
 LIGHT, DARK = {**core.SEMANTIC["light"], **TOK["light"]}, {**core.SEMANTIC["dark"], **TOK["dark"]}
@@ -54,14 +54,17 @@ def chart_css() -> str:
     pairs[core.DIVERGING[0]] = DIV_NEG_DARK
     rules = [f'.js-plotly-plot [style*="{p}: {rgb(l)}"]{{{p}:{ld(l, d)}!important}}'
              for l, d in pairs.items() if l.lower() != d.lower() for p in ("fill", "stroke")]
-    rules += [f'.js-plotly-plot {scope} [style*="{p}: rgb(255, 255, 255)"]{{{p}:{ld("#FFFFFF", DARK["surface"])}'
+    rules += [f'.js-plotly-plot {scope} [style*="{p}: rgb(255, 255, 255)"]{{{p}:{ld(PAGE_LIGHT["surface"], DARK["surface"])}'
               f'!important}}' for scope in (".hoverlayer", ".scatterlayer") for p in ("fill", "stroke")]
     return "".join(rules)
 
 
 # Page-level styling Streamlit's theme can't express (chips, KPI tiles, card titles, small tables,
 # legend swatches), copied from design/mockup.html.
-CSS_VARS = ":root{" + ";".join(f"--{k}:{ld(LIGHT[k], DARK[k])}" for k in LIGHT) + "}"
+# Light mode is a warm gold-tinted paper (page #FAF5E4, see .streamlit/config.toml). These page-only colours
+# replace the charts' neutral greys in the CSS variables; charts keep core.SEMANTIC so chart_css() still matches.
+PAGE_LIGHT = {"surface": "#FFFCF2", "border": "#E3D7AE", "track": "#EFE6CB"}
+CSS_VARS = ":root{" + ";".join(f"--{k}:{ld(PAGE_LIGHT.get(k, LIGHT[k]), DARK[k])}" for k in LIGHT) + "}"
 CSS = """
 [data-testid="stMainBlockContainer"]{max-width:1240px}
 .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
