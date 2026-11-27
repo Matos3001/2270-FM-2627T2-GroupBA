@@ -199,7 +199,7 @@ MORNINGSTAR_FILES: str | list[str] | None = "morningstar/morningstar_monthly_v2.
 # Where the repository's raw files are served, used when the file is not found locally (e.g. in
 # Colab). Private repository: a read-only access token is read from the GITHUB_TOKEN environment
 # variable (in Colab: a notebook secret), never stored in the code.
-REPO_RAW_URL: str | None = None   # e.g. "https://raw.githubusercontent.com/<owner>/<repo>/main/code"
+REPO_RAW_URL: str | None = "https://raw.githubusercontent.com/Matos3001/2270-FM-2627T2-GroupBA/main"
 MORNINGSTAR_START = START
 
 # Actively managed peer funds shown as extra comparators (monthly USD total returns, net

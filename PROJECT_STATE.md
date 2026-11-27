@@ -77,7 +77,7 @@ secondary→primary listings merged (`MS_SAME`, primary first); cleaning `MS_EXC
 **stale lines**: a company trades only in months with a real return (frozen 0% + unchanged cap = not trading); a held
 miner with no return earns the T-bill. Stand-ins before ETFs: Vanguard funds (bonds), LBMA gold, MSCI ACWI NR (GR for
 2000), self-built cap-weighted GDX. T-bill: an export index row if present (`MS_TBILL_PATTERN`), else Yahoo `^IRX`.
-Private repo access: `REPO_RAW_URL` (unset) + Colab secret `GITHUB_TOKEN`; local file used when present.
+Private repo access: `REPO_RAW_URL` = raw.githubusercontent.com/Matos3001/2270-FM-2627T2-GroupBA/main + Colab secret `GITHUB_TOKEN` (fine-grained, read-only, this repo only); local file used when present.
 
 ## Done this session (2026-11-27)
 Export loaded and cleaned (2 agent screens), supplementary export (v2) merged; Morningstar made the main source from
@@ -103,7 +103,7 @@ and 2000-09, project copied out of OneDrive into this git repo.
 3. Verify HQs of Alacer, Centamin, Tahoe, Gatos against filings (user said later).
 4. Repo: DONE — private GitHub repo https://github.com/Matos3001/2270-FM-2627T2-GroupBA (branch `main`, pushed
    2026-11-27; commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>`, set for this repo only;
-   Git Credential Manager holds the sign-in). Next: set `REPO_RAW_URL`, the user
+   Git Credential Manager holds the sign-in). `REPO_RAW_URL` and the notebook's REPO_URL set. Next: the user
    creates a read-only token for graders (Colab secret `GITHUB_TOKEN`), fresh Colab run with only the token,
    Streamlit Community Cloud deploy (private repo → private app by default; invite graders by email; one private app
    per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),

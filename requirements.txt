@@ -6,3 +6,4 @@ numpy~=2.5
 plotly~=7.2
 requests~=2.34
 matplotlib~=3.11
+scipy~=1.18          # Spearman rank correlations in the parameter study

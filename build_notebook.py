@@ -12,7 +12,7 @@ HERE = Path(__file__).parent
 core_src = (HERE / "core.py").read_text(encoding="utf-8")
 
 APP_URL = "https://<to-be-deployed>.streamlit.app"
-REPO_URL = "https://github.com/<owner>/<repo>"
+REPO_URL = "https://github.com/Matos3001/2270-FM-2627T2-GroupBA"   # private: graders get access with the submission
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 cells = [
