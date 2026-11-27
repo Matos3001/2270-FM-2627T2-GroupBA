@@ -410,6 +410,27 @@ def test_param_study_split_and_metrics(data):
     assert row["rank_in"] == 1
 
 
+def test_param_study_benchmark_choice(data):
+    # alpha and its t-stat follow the chosen benchmark; every other measure is the strategy's own
+    kw = dict(miner_weight=0.4, n=8, weighting="equal", markets="all", include_silver=True, include_royalty=True)
+    grid = {k: [v] for k, v in kw.items()}
+    base = core.param_study(data, grid=grid, split="2012-06-30", in_start="2011-01-01")
+    same = core.param_study(data, grid=grid, split="2012-06-30", in_start="2011-01-01",
+                            benchmark=core.PRIMARY_BENCH)
+    pd.testing.assert_frame_equal(base, same)                       # default = the primary benchmark
+    other = core.param_study(data, grid=grid, split="2012-06-30", in_start="2011-01-01", benchmark="100% IEF")
+    own = [c for c in base.columns if c.startswith(("sharpe", "cagr", "ann_vol", "max_dd"))]
+    pd.testing.assert_frame_equal(other[own], base[own])
+    assert other.iloc[0]["alpha_full"] != base.iloc[0]["alpha_full"]
+    r = core.backtest(data, **kw)["returns"]
+    ief = core.benchmarks(data, r.index)["100% IEF"]
+    m = core.metrics(r, ief, data["rf"].reindex(r.index))
+    assert other.iloc[0]["alpha_full"] == pytest.approx(m["Alpha (ann.)"])
+    assert other.iloc[0]["tstat_full"] == pytest.approx(m["Alpha t-stat"])
+    with pytest.raises(ValueError):
+        core.param_study(data, grid=grid, benchmark="S&P 500")
+
+
 def test_param_study_without_early_data(data):
     # data starting at in_start (like Yahoo from 2010): the 2000-09 period is blank, the rest is filled
     ps = core.param_study(data, grid={"miner_weight": [0.4], "n": [10], "markets": ["all"]},

@@ -93,12 +93,11 @@ redesign done). Later the same day: live light/dark switching, parameter study r
 and 2000-09, project copied out of OneDrive into this git repo.
 
 ## NEXT (in order)
-1. **User:** small Morningstar export — old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
+1. **User:** small Morningstar export — FTSE Gold Mines TR USD (index; ID from Direct; use TBD: comparator and/or pre-2006 GDX stand-in), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
    `0P00009MDB`, Sons of Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, + a 3-month T-bill
    index; then merge (map in `MS_TICKERS`/`MS_SAME`), convert to CSV, re-run, update the report doc.
 2. **Group decisions open:** keep the 40%/N=10 design or change (would make the out-of-sample periods in-sample;
-   disclose); keep silver or not; benchmark for the parameter study's alpha (fixed 40/60 vs per-design matched mix vs
-   selectable, user wants GDX or 60/40 ACWI/AGG as choices); confirm the design history with all members; ask Moodle
+   disclose); keep silver or not; parameter study's alpha benchmark: DONE, follows the sidebar (peer fund → GDX); confirm the design history with all members; ask Moodle
    about AI strategy ideas.
 3. Verify HQs of Alacer, Centamin, Tahoe, Gatos against filings (user said later).
 4. Repo: DONE — private GitHub repo https://github.com/Matos3001/2270-FM-2627T2-GroupBA (branch `main`, pushed

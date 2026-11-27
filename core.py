@@ -1091,13 +1091,14 @@ STUDY_SPLIT = "2017-12-31"      # original Yahoo-era setup), checked on 2018-202
 
 
 def param_study(data: dict, grid: dict | None = None, split: str = STUDY_SPLIT,
-                in_start: str = STUDY_IN_START, **fixed) -> pd.DataFrame:
+                in_start: str = STUDY_IN_START, benchmark: str = PRIMARY_BENCH, **fixed) -> pd.DataFrame:
     """Backtest every combination of the design choices in `grid` (720 by default).
 
     grid: replaces the values of any of the default dimensions below (the others keep
     their defaults). fixed: other backtest settings shared by all runs (bond, freq,
-    costs, fee). For each run: Sharpe ratio, return, volatility, max drawdown, alpha and alpha
-    t-stat (vs PRIMARY_BENCH) over four periods (column suffix):
+    costs, fee). benchmark: a column of `benchmarks()` for alpha and its t-stat (only those two
+    measures depend on it). For each run: Sharpe ratio, return, volatility, max drawdown, alpha
+    and alpha t-stat over four periods (column suffix):
       full  the whole sample;
       in    in-sample, in_start <= date <= split (2010-2017): the ranking period;
       out   out-of-sample after the split (2018-2026);
@@ -1130,7 +1131,10 @@ def param_study(data: dict, grid: dict | None = None, split: str = STUDY_SPLIT,
         params = dict(zip(keys, combo))
         r = backtest(data, **params, **fixed)["returns"]
         if bench is None or not bench.index.equals(r.index):
-            bench = benchmarks(data, r.index, fixed.get("freq", BENCH_FREQ))[PRIMARY_BENCH]
+            all_bench = benchmarks(data, r.index, fixed.get("freq", BENCH_FREQ))
+            if benchmark not in all_bench.columns:
+                raise ValueError(f"unknown benchmark {benchmark!r}; choose from {list(all_bench.columns)}")
+            bench = all_bench[benchmark]
             rf = data["rf"].reindex(r.index)
             idx = r.index
             periods = {"full": np.ones(len(r), dtype=bool),

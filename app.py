@@ -722,9 +722,18 @@ def lab(v):
 
 
 @st.cache_data(show_spinner=False)
-def study(source, bond, freq, c_us, c_intl, c_etf, fee):
+def study(source, bond, freq, c_us, c_intl, c_etf, fee, benchmark):
     return core.param_study(get_data(source), bond=bond, freq=freq, cost_us_bps=c_us, cost_intl_bps=c_intl,
-                            cost_etf_bps=c_etf, fee_pa=fee)
+                            cost_etf_bps=c_etf, fee_pa=fee, benchmark=benchmark)
+
+
+# The study's alpha and t-stat use the sidebar's benchmark (not the window fallback above). A peer
+# fund starts in Dec-2003, too late for the study's periods, so GDX (the closest passive gold-equity
+# series) stands in for it (group decision).
+GDX_NAME = next(c for c in series_full.columns if c.startswith("GDX"))
+study_bench = st.session_state["bench_choice"]
+if study_bench in core.COMPARATORS.values():
+    study_bench = GDX_NAME
 
 
 y_in0, y_split = pd.Timestamp(core.STUDY_IN_START).year, pd.Timestamp(core.STUDY_SPLIT).year
@@ -742,21 +751,25 @@ with tab_study:
                     f"royalty), ranked in-sample on {y_in0}–{y_split} and checked out-of-sample on "
                     f"{y_split + 1}–{months_all[-1]:%Y}"
                     + (f" and on {months_all[0]:%Y}–{y_in0 - 1}" if has_pre else "")
-                    + ". The bond, rebalancing, cost and fee settings come from the sidebar; the Period and Ending "
-                    "controls at the top do not apply here (the study's periods are fixed). Choosing the best of "
-                    "many backtests overstates what to expect.")
+                    + f". Alpha and its t-stat are measured against **{study_bench}**"
+                    + (" (the peer fund starts in Dec-2003, too late for these periods, so GDX is used instead)"
+                       if study_bench != st.session_state["bench_choice"] else "")
+                    + "; the other measures don't depend on the benchmark. The bond, rebalancing, cost, fee and "
+                    "benchmark settings come from the sidebar; the Period and Ending controls at the top do not "
+                    "apply here (the study's periods are fixed). Choosing the best of many backtests overstates "
+                    "what to expect.")
     # The study runs 720 backtests (~20-40 s), so it only starts when asked: it would otherwise slow
     # down every visit and every sidebar change. Once run, it stays on for the session.
     if not st.session_state.get("study_on"):
         st.info("**Note:** the parameter study backtests 720 strategy designs and takes about 20-40 seconds, so it "
                 "runs only on request. After the first run it updates whenever you change the bond, rebalancing, "
-                "cost or fee settings in the sidebar.")
+                "cost, fee or benchmark settings in the sidebar (each new combination takes the same time once).")
         if st.button("Run the parameter study", type="primary"):
             st.session_state["study_on"] = True
             st.rerun()
     else:
         with st.spinner("Running 720 backtests (about 20-40 s)..."):
-            ps = study(source, bond, freq, c_us, c_intl, c_etf, fee_pct / 100)
+            ps = study(source, bond, freq, c_us, c_intl, c_etf, fee_pct / 100, study_bench)
         cur = {"miner_weight": miner_pct / 100, "n": n, "weighting": weighting, "markets": markets,
                "include_silver": include_silver, "include_royalty": include_royalty}
         dims = list(GRID_DIMS)
