@@ -1,6 +1,6 @@
 # Project state (handoff) — FM 2270 group assignment, gold-miner strategy
 
-Last updated: 2026-11-27 (end of a long session; rewritten for the context compact). Read this first.
+Last updated: 2026-11-27 (notebook presentation polish added at the end; see 'Notebook structure'). Read this first.
 
 ## Assignment (`2270_FM_group_assignment_v2.pdf`, kept outside the repo in the course folder)
 Prospectus PDF (≤7 content pages incl. references and app evidence; group name + members; **later**) + Jupyter
@@ -18,7 +18,8 @@ private-key API or a GitHub-hosted file "as long as a TA can run your code on th
 | `build_notebook.py` | Generates `FM_backtest.ipynb` (core pasted verbatim; a test checks sync). Rebuild after every core change, then re-execute. |
 | `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. A Period bar (1Y-20Y / Since, plus an Ending month) windows the whole page except the parameter study; the 2000 run is sliced, not relaunched; trailing returns count back from the ending month. |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI coding agent working here (CLAUDE.md imports AGENTS.md). |
-| `tests/test_core.py` | 57 tests (fast engine == verbatim reference engine, loader on fake exports, stale lines, T-bill row, OLS closed form, quarterly mixes, late series, series styles, ...). |
+| `tests/test_core.py` | 58 tests (fast engine == verbatim reference engine, loader on fake exports, stale lines, T-bill row, OLS closed form, quarterly mixes, late series, series styles, ...). |
+| `tests/test_notebook.py` | 4 presentation tests: code cells compile, every table goes through `table()`, and (if the notebook is executed) no errors/stderr, 6+ figures, headline numbers in Table 1. |
 | `morningstar/morningstar_monthly_v2.csv` | **The data** (converted from `..._v2.xlsx` by `morningstar/convert_export.py`, identical). xlsx files git-ignored. |
 | `morningstar/EXPORT_INSTRUCTIONS.md` | How the export was made (+ supplementary primary listings). |
 | `morningstar/check_universe.py` | Old sanity script for the first export layout — **outdated** (rewrite or drop). |
@@ -36,7 +37,7 @@ Git is installed per user (`%LOCALAPPDATA%\Programs\Git`, no admin rights on thi
 so Zijin Gold International is a candidate from Sep-2025; AngloGold developed from Sep-2023; Polyus written off
 Feb-2022) · costs 5/15/1 bps (US / non-US / ETF) · **all-in fee 0.15% (institutional)**, classes 0.25%/0.40% ·
 **main data = Morningstar, Feb 2000 – Oct 2026** (`START="2000-02-01"`, `END="2026-10-31"`); Yahoo API-only replication
-from 2010 (`YAHOO_START`) in notebook §10 and as an app data toggle. Benchmark 40% GDX / 60% IEF, **mixes rebalanced
+from 2010 (`YAHOO_START`) in notebook Section 11 and as an app data toggle. Benchmark 40% GDX / 60% IEF, **mixes rebalanced
 quarterly like the strategy** (methodology fix; `BENCH_FREQ`). Others: GDX, Gold (GLD; LBMA before 2004), 60/40 and
 40/60 ACWI/AGG, 100% IEF, Konwave Gold Equity (peer).
 Design history (user, confirmed against the transcript by a review agent): 40%/N=10/equal/IEF chosen before any
@@ -45,7 +46,7 @@ dropped, give a design reason and disclose the study was visible); developed-HQ 
 formalised with MSCI (the variant was backtested on 2010+ before adoption); quarterly argued before testing,
 confirmed by high monthly turnover (it backtested slightly worse on returns). These refinements were made while the
 2010-26 backtest was available, but none was chosen on returns. **2000-2009 was not seen until the design was fixed
-= cleanest out-of-sample test.** Wording in notebook §9/§10 updated accordingly (2026-11-27).
+= cleanest out-of-sample test.** Wording in notebook Sections 10/11 updated accordingly (2026-11-27).
 
 Parameter-study periods (restored 2026-11-27 to the original setup): **in-sample 2010-2017** (ranking;
 `core.STUDY_IN_START`/`STUDY_SPLIT`), **out-of-sample 2018-2026** (`_out`) and **2000-2009** (`_pre`, Morningstar
@@ -84,7 +85,7 @@ Export loaded and cleaned (2 agent screens), supplementary export (v2) merged; M
 2000; 4 review agents (correctness, efficiency, design, compliance) → fixes applied: stale/acquired lines, quarterly
 benchmark mixes, CAGR first ("Ann. return" key renamed "Mean return (ann.)"), late-series windows (Konwave),
 closed-form OLS (statsmodels dropped), vectorised engine, CSV data (3 s load), on-demand app parameter study,
-OOS/multiple-testing wording; alpha t-stat ranking + "above median in both" (notebook §9, app); visual redesign
+OOS/multiple-testing wording; alpha t-stat ranking + "above median in both" (notebook Section 10, app); visual redesign
 (theme, series palette, plotly template, masthead + KPI tiles, sidebar groups + reset, period control + compare pills,
 tabs Overview/Returns/Risk & drawdowns/Benchmarks & peers/Portfolio/Design research/Methodology, footer; notebook
 figure style with numbered "Figure n." titles computed from results, Table 1). Progress report doc for the group:
@@ -103,6 +104,19 @@ and 2000-09, project copied out of OneDrive into this git repo.
   universe or results; `UNIVERSE` in core.py still lists Centamin UK, Alacer Canada, Gatos/Tahoe US).
 - Notebook polishing later (possibly a Sonnet session); merging the new export later, when the user downloads it.
 
+## Notebook structure (after the presentation polish, 2026-11-27; edit `build_notebook.py`, never the .ipynb)
+Section numbers come from `ORDER` in `build_notebook.py` (headings and cross-references renumber automatically):
+1 Setup · 2 Strategy and data code (+ figure/table helpers) · **3 Key results** (data load, backtest, Table 1, data note,
+costs and fees) · 4 Portfolio (membership, **current holdings**, **concentration**) · 5 Cumulative performance ·
+6 Performance measures · 7 **Returns by regime** (2000-09, 2010-17, 2018-26, full) · 8 Drawdowns, turnover, costs ·
+9 Robustness · 10 Parameter study · 11 Data and checks (data table, 51-name coverage, stand-ins, cleaning, subperiods,
+start dates, Yahoo replication) · 12 Interactive app. Helpers in the style cell: `table()`/`show()` (numbered "Table n.",
+real minus sign, % 1 dp, ratios 2 dp, costs in bp), `finding()` (computed one-line result that opens each section),
+`small()`, `minus()`, `cname()` (short company names), `REGIMES`. Findings are computed in code, so no result is
+hard-coded in a markdown cell. 22 tables, 8 figures. Concentration/holdings/regime numbers are derived from the same
+`res`/`metrics`, no new method. `ASSUMPTIONS.md` (an untracked file created outside this session) is meant as the source
+of a future "Assumptions" table; it is not used by the notebook yet.
+
 ## NEXT (in order)
 1. **User:** small Morningstar export — FTSE Gold Mines TR USD (index; ID from Direct; use TBD: comparator and/or pre-2006 GDX stand-in), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
    `0P00009MDB`, Sons of Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, + a 3-month T-bill
@@ -117,14 +131,14 @@ and 2000-09, project copied out of OneDrive into this git repo.
    creates a read-only token for graders (Colab secret `GITHUB_TOKEN`), fresh Colab run with only the token,
    Streamlit Community Cloud: DEPLOYED 2026-11-27 at https://goldminers.streamlit.app/ (private repo → private app by default; invite graders by email; one private app
    per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),
-   fill notebook placeholders (`<group name>`, `<names>`, APP_URL, REPO_URL in build_notebook.py).
+   fill notebook placeholders (`[group name]`, `[names]` in the title cell; APP_URL, REPO_URL in build_notebook.py).
 4b. LATER (user): two repositories so graders can open the code without GitHub accounts: keep THIS repo
    private as the data repo (CSV is in its history, so it can never go public); create a NEW public code repo
    with fresh history and no data (`morningstar/*.csv` git-ignored there); point `REPO_RAW_URL` at the data
    repo; Streamlit Cloud deploys from the code repo with `GITHUB_TOKEN` as a Streamlit secret; graders get the
    token for Colab; the public notebook's outputs are derived data (user judged low risk).
-5. Remaining presentation polish: more notebook tables via `table()`, a key-results table at the top of the notebook,
-   concentration measure + holdings table + regime table for the prospectus; rewrite or drop `check_universe.py`.
+5. Notebook presentation polish: DONE 2026-11-27 (see 'Notebook structure'; no numbers changed). Left: rewrite or drop
+   `morningstar/check_universe.py`.
 6. Prospectus (later): 7 pages; needs client, assets, rule, results with interpretation, costs, risks, data, AI box.
 
 ## Working preferences

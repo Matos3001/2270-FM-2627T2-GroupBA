@@ -15,11 +15,25 @@ APP_URL = "https://goldminers.streamlit.app/"   # private: graders are invited b
 REPO_URL = "https://github.com/Matos3001/2270-FM-2627T2-GroupBA"   # private: graders get access with the submission
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+
+# Section numbers come from this one list, so inserting a section renumbers every heading and cross-reference.
+ORDER = ["setup", "code", "key", "portfolio", "growth", "perf", "regime", "risk", "robust", "study", "checks", "app"]
+NUM = {k: i + 1 for i, k in enumerate(ORDER)}
+
+
+def sec(key, title):
+    return f"## {NUM[key]}. {title}"
+
+
+def ref(key):
+    return f"Section {NUM[key]}"
+
+
 cells = [
-    md("""# Gold Miners & Treasuries: Strategy Backtest
+    md(f"""# Gold Miners & Treasuries: Strategy Backtest
 **2270 Financial Modeling: Group Assignment**
 
-Moodle group: *<group name>* · Members: *<names>*
+Moodle group: *[group name]* · Members: *[names]*
 
 **Strategy.** Each quarter-end, hold the **10 largest gold and silver miners (GDX-style universe) headquartered in
 developed markets** (equal weight, 40% of capital in total) and an **iShares 7-10 Year Treasury ETF (IEF)** for the
@@ -27,43 +41,99 @@ other 60%. Rebalanced quarterly. Net of trading costs and a 0.15% all-in fee (in
 **February 2000 to October 2026**, monthly returns in USD.
 
 This notebook reproduces every number, table and figure in the prospectus. It runs top to bottom in a fresh
-Google Colab session: *Runtime → Run all*. Data: a **Morningstar Direct export** of monthly returns and market caps
-(every gold and silver miner since 2000, including delisted ones), kept in the project's **private** GitHub
-repository and downloaded at run time; the T-bill rate and an API-only replication (Section 10) come from Yahoo
-Finance (`yfinance`) and the SEC EDGAR API.
+Google Colab session (*Runtime → Run all*, about two minutes). Data: a **Morningstar Direct export** of monthly returns
+and market caps (every gold and silver miner since 2000, including delisted ones), kept in the project's **private**
+GitHub repository and downloaded at run time; the T-bill rate and an API-only replication ({ref("checks")}) come from
+Yahoo Finance (`yfinance`) and the SEC EDGAR API.
+
+**How to read this notebook**
+* **{ref("key")} gives the headline result in one table.** Everything after it explains or tests that result.
+* Sections {NUM["portfolio"]}–{NUM["risk"]}: what the strategy holds, how it performed and what it cost.
+  Sections {NUM["robust"]}–{NUM["study"]}: how fragile the result is (one change at a time, then all 720
+  designs). {ref("checks")}: data and checks.
+* Every section opens with a highlighted **Finding** line; its numbers are computed when the notebook runs.
+* Figures and tables are numbered (*Figure n.*, *Table n.*) so the prospectus can cite them. Percentages show one
+  decimal, ratios two; all returns are simulated, net of costs and fees, in USD.
 
 Interactive app: """ + APP_URL + """ · Source code: """ + REPO_URL),
 
-    md("""## 1. Setup
+    md(sec("setup", "Setup") + """
 **Access to the data (private repository).** The Morningstar licence allows the data to be shared with a small
 group only, so the repository is private. Before *Run all*, add the read-only token provided with the submission
 as a Colab secret: key icon in the left sidebar → *Add new secret* → name `GITHUB_TOKEN`, value = the token →
 enable *Notebook access*. The token is never written into the notebook and is revoked after grading."""),
-    code("""%pip install -q -U "yfinance>=1.0"
-import os
+    code("""import os, subprocess, sys
+pip = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-U",
+                      "yfinance>=1.0"], capture_output=True, text=True)        # quiet; errors are printed
+if pip.returncode:
+    print(pip.stderr)
 if not os.environ.get("GITHUB_TOKEN"):
     try:
         from google.colab import userdata          # Colab secret, see above
         os.environ["GITHUB_TOKEN"] = userdata.get("GITHUB_TOKEN")
     except Exception:
-        pass                                        # running locally: the data file is read from disk"""),
+        pass                                        # running locally: the data file is read from disk
+import importlib.metadata as md
+print(f"Environment ready: yfinance {md.version('yfinance')}; data access token "
+      f"{'found' if os.environ.get('GITHUB_TOKEN') else 'not set (the data file is read from disk if present)'}.")"""),
 
-    md("""## 2. Strategy and data code
-The cell below is identical to `core.py` in the GitHub repository, which the Streamlit app imports, so the app
-and this notebook always compute the same numbers. It contains the universe, data download, point-in-time
-market-cap ranking, backtest and performance measures. The sample dates are set in `START` and `END`."""),
+    md(sec("code", "Strategy and data code") + """
+The next cell is identical to `core.py` in the GitHub repository, which the Streamlit app imports, so the app and
+this notebook compute the same numbers. It holds the universe, data loaders, point-in-time market-cap ranking, backtest
+and performance measures. The sample dates are `START` and `END`."""),
     code(core_src),
     md("""**Figure and table style.** One style for every figure, matching the app: each series keeps the same colour
 (`SERIES` in the code above), titles state the finding with numbers computed from the results, and figures and
 tables are numbered so the prospectus can cite them."""),
-    code("""import matplotlib as mpl
+    code("""import logging
+import re
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 from cycler import cycler
+from IPython.display import HTML, display
+logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)    # no "findfont" notices in the output
 mpl.rcParams.update(MPL_RC)
 mpl.rcParams["axes.prop_cycle"] = cycler(color=[SERIES[n][0] for n in SERIES_ORDER])
 SOURCE = ("Source: Morningstar Direct, Yahoo Finance; group calculations. Simulated, net of fees and trading costs; "
           "USD, monthly.")
 _fig_n, _tab_n = [0], [0]
+
+# --- number formats: percentages 1 decimal, ratios and t-stats 2, a real minus sign, an en dash for "missing"
+_NEG = re.compile("(?<![0-9A-Za-z])-(?=[0-9])")
+
+
+def minus(text):
+    \"\"\"Real minus sign (U+2212) for negative numbers in a text; hyphens in ranges such as 2010-2017 stay.\"\"\"
+    return _NEG.sub("\\u2212", str(text))
+
+
+def cname(name, width=30):
+    \"\"\"A shorter company name for charts and tables: no 'Shs ... Settlement' tail, no Inc / Ltd / Corp / Co suffix.\"\"\"
+    name = re.sub(r"\\s+Shs\\b.*$", "", name)
+    for _ in range(3):
+        name = re.sub(r"\\s+(Inc|Ltd|Corp|Limited|Co)\\.?$", "", name)
+    return name if len(name) <= width else name[:width - 1] + "\u2026"
+
+
+def num(dp=2, pct=False, signed=False, scale=1.0, suffix=""):
+    \"\"\"Number formatter: `dp` decimals; pct=True shows a fraction as a percentage; scale/suffix for other units.\"\"\"
+    def f(v):
+        if pd.isna(v):
+            return "\\u2013"
+        s = f"{v * (100 if pct else scale):+.{dp}f}" if signed else f"{v * (100 if pct else scale):.{dp}f}"
+        if float(s) == 0:
+            s = s.lstrip("+-")                                     # no "-0.0"
+        return minus(s) + ("%" if pct else suffix)
+    return f
+
+
+REGIMES = [("2000-2009", "2000-01-01", "2009-12-31"), ("2010-2017", "2010-01-01", "2017-12-31"),
+           ("2018-2026", "2018-01-01", END)]                # the periods of the parameter study
+PCT1, PCT1S, RATIO2, INT0 = num(1, pct=True), num(1, pct=True, signed=True), num(2), num(0)
+BP1 = num(1, scale=1e4, suffix=" bp")                              # a fraction of capital shown in basis points
+PERF_FMT = {"CAGR": PCT1, "Mean return (ann.)": PCT1, "Ann. volatility": PCT1, "Sharpe ratio": RATIO2,
+            "Alpha (ann.)": PCT1, "Alpha t-stat": RATIO2, "Beta": RATIO2, "Tracking error": PCT1,
+            "Information ratio": RATIO2, "Max drawdown": PCT1, "Months": INT0}
 
 
 def sstyle(name):
@@ -75,13 +145,13 @@ def sstyle(name):
 def titled(fig, finding, subtitle=None, ax=None, source=SOURCE):
     \"\"\"'Figure n. <finding>' as the title, the measure and period as a subtitle, the source underneath.\"\"\"
     _fig_n[0] += 1
-    fig.suptitle(f"Figure {_fig_n[0]}. {finding}", x=0.01, ha="left")
+    fig.suptitle(minus(f"Figure {_fig_n[0]}. {finding}"), x=0.01, ha="left")
     if subtitle:
-        (ax or fig.axes[0]).set_title(subtitle)
+        (ax or fig.axes[0]).set_title(minus(subtitle))
     fig.supxlabel(source, x=0.01, ha="left", fontsize=7.5, color="#6F6D66")
 
 
-def end_labels(ax, frame, min_gap_frac=0.035, log=False):
+def end_labels(ax, frame, min_gap_frac=0.035, log=False, values=False):
     \"\"\"Short labels at the right end of each line, pushed apart so they do not overlap.\"\"\"
     last = frame.ffill().iloc[-1].sort_values()
     lo, hi = ax.get_ylim()
@@ -90,72 +160,116 @@ def end_labels(ax, frame, min_gap_frac=0.035, log=False):
     for nme, v in last.items():
         y = max(f(v), prev + gap); pos[nme] = y; prev = y
     for nme, y in pos.items():
-        ax.annotate(sstyle(nme)["label"], xy=(frame.index[-1], np.exp(y) if log else y), xytext=(6, 0),
+        ax.annotate(sstyle(nme)["label"] + (f"  ${last[nme]:.1f}" if values else ""),
+                    xy=(frame.index[-1], np.exp(y) if log else y), xytext=(6, 0),
                     textcoords="offset points", va="center", fontsize=8.5, color="#1B1B19",
                     fontweight="semibold" if nme == "Strategy" else "normal", annotation_clip=False)
 
 
-def table(df, fmt, caption, bold="Strategy"):
-    \"\"\"A styled table numbered 'Table n.'.\"\"\"
+RULE = "1px solid rgba(128,128,128,.55)"                           # neutral lines and tints work in light and dark mode
+TINT = "background-color:rgba(42,120,214,.13)"
+
+
+def _fmt_for(col, f):
+    if f is None:                                                  # unlisted columns: integers as they are, floats 2 dp
+        return INT0 if pd.api.types.is_integer_dtype(col) else RATIO2 if pd.api.types.is_float_dtype(col) else None
+    if isinstance(f, str):
+        return lambda v, f=f: "\\u2013" if pd.isna(v) else minus(f.format(v))
+    return f
+
+
+def table(df, fmt=None, caption="", bold="Strategy", highlight=(), hide_index=False, text=None):
+    \"\"\"A styled table numbered 'Table n.'. `fmt` maps columns to formatters (num(), PCT1, ...) or format strings;
+    `bold` (a label, a list of labels or a function) and `highlight` (labels) pick rows (bold, tinted); `text` lists the left-aligned columns
+    (default: every text column).\"\"\"
     _tab_n[0] += 1
-    sty = (df.style.format(fmt, na_rep="–").set_caption(f"Table {_tab_n[0]}. {caption}")
-           .set_table_styles([{"selector": "caption", "props": "caption-side:top;text-align:left;font-weight:600;"
-                                                               "font-size:12px;padding:0 0 6px 0"},
-                              {"selector": "td", "props": "text-align:right;font-variant-numeric:tabular-nums"}]))
-    if bold in df.index:
-        sty = sty.apply(lambda r: ["font-weight:600" if r.name == bold else ""] * len(r), axis=1)
-    return sty"""),
+    df = df.copy()
+    df.index = df.index.set_names([None] * df.index.nlevels)      # no stray index-name row
+    fmt = fmt or {}
+    cols = {c: _fmt_for(df[c], fmt.get(c)) for c in df.columns}
+    sty = (df.style.format({c: f for c, f in cols.items() if f is not None}, na_rep="\\u2013")
+           .set_caption(f"Table {_tab_n[0]}. {caption}")
+           .set_table_styles([
+               {"selector": "caption", "props": "caption-side:top;text-align:left;font-weight:600;font-size:12px;"
+                                                "padding:0 0 6px 0;white-space:nowrap"},
+               {"selector": "th", "props": f"font-size:11.5px;font-weight:600;text-align:right;vertical-align:bottom;"
+                                           f"padding:3px 10px;border-bottom:{RULE}"},
+               {"selector": "th.row_heading", "props": "text-align:left;font-weight:400;border-bottom:none;vertical-align:top"},
+               {"selector": "td", "props": "text-align:right;font-variant-numeric:tabular-nums;font-size:12px;"
+                                           "padding:3px 10px;border-bottom:1px solid rgba(128,128,128,.14)"}]))
+    if text is None:
+        text = [c for c in df.columns if df[c].dtype == object or str(df[c].dtype).startswith(("str", "string"))]
+    if text:
+        sty = sty.set_properties(subset=text, **{"text-align": "left !important", "font-variant-numeric": "normal"})
+        sty = sty.apply_index(lambda ix: ["text-align:left !important" if c in text else "" for c in ix], axis=1)
+    is_bold = bold if callable(bold) else (lambda v: v in bold) if isinstance(bold, (list, set)) else (lambda v: v == bold)
+    if hide_index:
+        sty = sty.hide(axis="index")
+    else:
+        sty = sty.apply_index(lambda ix: ["font-weight:600 !important" if is_bold(v) else "" for v in ix], axis=0)
+    return sty.apply(lambda r: [("font-weight:600;" if is_bold(r.name) else "") +
+                                (TINT if r.name in highlight else "")] * len(r), axis=1)
 
-    md("""## 3. Data
-| Item | Choice |
-|---|---|
-| Source | Morningstar Direct export (`MORNINGSTAR_FILES`): monthly total returns and month-end market caps, USD |
-| Universe | Every stock Morningstar classes as a gold or silver miner (plus listed gold/silver names from "Other Precious Metals & Mining"), **active and delisted**, any country: about 1,500 companies |
-| Sample | First decision 31 Jan 2000; monthly returns Feb 2000 to Oct 2026 |
-| Market cap | Company market cap at each month-end as published by Morningstar (point in time) |
-| Benchmarks | iShares/SPDR/VanEck ETFs from their launch; before launch a stand-in (Section 10) |
-| Risk-free rate | 3-month T-bill index from the export when present, else the 13-week T-bill yield (`^IRX`, Yahoo Finance) at the end of month *t*, ÷12, applied to month *t+1* (printed below) |
 
-**Survivorship bias: much reduced, not zero.** Delisted and acquired miners are in the data (Placer Dome,
-Homestake, Goldcorp, Randgold, Yamana, Newcrest, Kirkland Lake, ...), so each quarter's top 10 is chosen from the
-companies that existed at that time, not from today's survivors. The candidate list is built from the data; the only
-hand-made inputs are listed in the core code with their reasons (royalty companies, HQ corrections, duplicate share
-lines, database errors; Section 10 prints them).
-* **Acquisitions:** a company counts as trading only in months with a real return (Morningstar often keeps a market
-  cap, or a frozen 0% return, after a takeover). A holding with no return until the next rebalance earns the T-bill
-  rate (its value treated as cash).
-* **Polyus** (Russia) is written down to zero in February 2022, when foreign investors lost access.
-* **Gaps in 2000-03:** some large miners of that time are missing or incomplete in the export (Normandy Mining, TVX
-  Gold, the pre-2002 Franco-Nevada Mining Corp, Sons of Gwalia; Kinross has market caps only from Dec-2003), so the
-  earliest years are not fully free of survivorship bias; small companies' market caps in 2000-01 are less reliable."""),
+def small(text):
+    \"\"\"A small grey note (source, definitions, footnotes) under a table or figure.\"\"\"
+    display(HTML(f'<div style="font-size:11.5px;opacity:.8;margin:2px 0 14px 0">{minus(text)}</div>'))
+
+
+def show(df, fmt=None, caption="", note=None, **kw):
+    \"\"\"Display a table() and, below it, an optional small note.\"\"\"
+    display(table(df, fmt, caption, **kw))
+    if note:
+        small(note)
+
+
+def finding(text):
+    \"\"\"A short highlighted line that opens a section with its result (numbers are computed by the caller).\"\"\"
+    display(HTML('<div style="border-left:4px solid #2A78D6;padding:6px 12px;margin:6px 0 14px 0;'
+                 f'background:rgba(42,120,214,.09)"><b>Finding.</b> {minus(text)}</div>'))"""),
+
+    md(sec("key", "Key results") + """
+The strategy against its benchmark, **40% GDX / 60% IEF**, rebalanced quarterly on the same dates as the strategy.
+Strategy results are net of trading costs and the institutional fee; the benchmark is a no-cost reference mix."""),
     code("""data = load_data(START, END, source=DATA_SOURCE, morningstar_files=MORNINGSTAR_FILES)
 uni = data["universe"]
 mcap = data["mcap"]
-print(f"Data source: {data['source']}; candidate miners: {mcap.notna().any().sum()}")
-print(f"Sample: {START} to {END}")
-for k, v in data.get("notes", {}).items():
-    print(f"Note ({k}): {v}")
-# Miners that were ever among the 15 largest developed-HQ candidates at a quarter-end
-q = mcap[mcap.index.month.isin([3, 6, 9, 12])]
-dev = [c for c in q.columns if uni.loc[c, "developed"] or c in DEVELOPED_FROM]
-qd = q[dev].copy()
-for t, d in DEVELOPED_FROM.items():
-    if t in qd:
-        qd.loc[qd.index < d, t] = np.nan
-rank = qd.rank(axis=1, ascending=False)
-top15 = rank.columns[(rank <= 15).any()]
-coverage = pd.DataFrame({
-    "Name": uni.loc[top15, "name"], "HQ": uni.loc[top15, "country"], "Metal": uni.loc[top15, "metal"],
-    "Royalty": uni.loc[top15, "royalty"],
-    "In top 15 from": [qd[t][rank[t] <= 15].index.min().strftime("%Y-%m") for t in top15],
-    "to": [qd[t][rank[t] <= 15].index.max().strftime("%Y-%m") for t in top15],
-    "Max mcap ($bn)": (mcap[top15].max() / 1e9).round(1),
-}).sort_values("In top 15 from")
-print(f"{len(coverage)} miners were among the 15 largest developed-HQ candidates at some quarter-end:")
-coverage"""),
+res = backtest(data, miner_weight=0.40, n=10, bond="IEF", freq="Q", weighting="equal", include_royalty=True)
+strat = res["returns"]
+bench = benchmarks(data, strat.index)
+rf = data["rf"].reindex(strat.index)
+series = pd.concat([strat, bench], axis=1)
+perf = performance_table(series, bench[PRIMARY_BENCH], rf)
 
-    md("## 4. Backtest (default settings)"),
-    md("""**Trading costs.** Each rebalance pays, on the amount traded in each asset, an institutional all-in cost
+S, B = "Strategy", PRIMARY_BENCH
+p = lambda measure, name: perf.loc[name, measure]
+years = len(strat) / 12
+turnover = res["turnover"].iloc[1:].sum() / years              # buys + sells in all assets, share of capital a year
+cost_pa = res["cost"].sum() / years
+finding(f"The strategy compounded at {PCT1(p('CAGR', S))} a year against {PCT1(p('CAGR', B))} for the benchmark, with "
+        f"volatility of {PCT1(p('Ann. volatility', S))} against {PCT1(p('Ann. volatility', B))}. Sharpe ratio "
+        f"{RATIO2(p('Sharpe ratio', S))} against {RATIO2(p('Sharpe ratio', B))}; alpha {PCT1(p('Alpha (ann.)', S))} a "
+        f"year (t = {RATIO2(p('Alpha t-stat', S))}); maximum drawdown {PCT1(p('Max drawdown', S))} against "
+        f"{PCT1(p('Max drawdown', B))}.")
+key = pd.DataFrame({
+    S: [PCT1(p("CAGR", S)), PCT1(p("Ann. volatility", S)), RATIO2(p("Sharpe ratio", S)),
+        f"{PCT1(p('Alpha (ann.)', S))} (t {RATIO2(p('Alpha t-stat', S))})", PCT1(p("Max drawdown", S)),
+        PCT1(turnover), BP1(cost_pa)],
+    B: [PCT1(p("CAGR", B)), PCT1(p("Ann. volatility", B)), RATIO2(p("Sharpe ratio", B)), "\\u2013",
+        PCT1(p("Max drawdown", B)), "\\u2013", "\\u2013"],
+}, index=["CAGR (compound annual growth)", "Volatility (annualized)", "Sharpe ratio", "Alpha vs benchmark (t-stat)",
+          "Maximum drawdown", "Turnover (buys + sells, share of capital a year)", "Trading costs a year"])
+display(table(key, None, f"Key results, {strat.index[0]:%b %Y} \\u2013 {strat.index[-1]:%b %Y}", bold=None, text=[])
+        .set_properties(subset=[S], **{"font-weight": "600"}))
+small("Strategy: net of trading costs and the 0.15% fee. Benchmark: investable ETFs (stand-ins before their launch), "
+      "rebalanced quarterly, no costs modelled, so it has no turnover or cost figure. Alpha: regression of monthly "
+      "excess returns on the benchmark's, annualized; t-statistic in brackets.")
+notes = "".join(f"<li>{v}</li>" for v in data.get("notes", {}).values())
+small(f"<b>Data.</b> {data['source'].capitalize()} export, {mcap.notna().any().sum():,} candidate miners; monthly returns "
+      f"{strat.index[0]:%b %Y} \\u2013 {strat.index[-1]:%b %Y} ({len(strat)} months), first decision at the end of "
+      f"{strat.index[0] - pd.offsets.MonthEnd(1):%b %Y}.<ul style='margin:2px 0'>{notes}</ul>")"""),
+    md("""### Costs and fees
+**Trading costs.** Each rebalance pays, on the amount traded in each asset, an institutional all-in cost
 (commission, half-spread and market impact): **5 bps** for US-listed shares, **15 bps** for non-US shares
 (local-market access and FX conversion) and **1 bp** for the Treasury ETF (`COSTS_BPS`).
 
@@ -173,33 +287,104 @@ net of their fees.
 | iShares MSCI Global Gold Miners (RING) | 0.39% |
 
 Source: Morningstar, prospectus net expense ratio."""),
-    code("""res = backtest(data, miner_weight=0.40, n=10, bond="IEF", freq="Q", weighting="equal", include_royalty=True)
-strat = res["returns"]
-bench = benchmarks(data, strat.index)
-rf = data["rf"].reindex(strat.index)
-series = pd.concat([strat, bench], axis=1)
-print(f"Months: {len(strat)} ({strat.index[0]:%b %Y} to {strat.index[-1]:%b %Y})")"""),
 
-    md("### 4.1 Top-10 membership over time"),
+    md(sec("portfolio", "Portfolio") + f"\n### {NUM['portfolio']}.1 Membership over time"),
     code("""held = pd.DataFrame({t: pd.Series(1, index=h) for t, h in res["holdings"].items()}).T.reindex(columns=uni.index).fillna(0)
 held = held.loc[:, held.sum() > 0]
 held = held[held.apply(lambda c: c[c > 0].index.min()).sort_values().index]   # in order of first entry
-fig, ax = plt.subplots(figsize=(10, 0.24 * held.shape[1] + 1.2))
-ax.imshow(held.T.values, aspect="auto", interpolation="nearest",
-          cmap=mpl.colors.ListedColormap(["#F0EFEC", SERIES["Strategy"][0]]))
-ax.set_yticks(range(held.shape[1]), [uni.loc[t, "name"] for t in held.columns], fontsize=7.5)
+fig, ax = plt.subplots(figsize=(10, 0.2 * held.shape[1] + 1.4))
+royal = np.array([bool(uni.loc[t, "royalty"]) for t in held.columns])
+cells = np.where(royal[:, None] & (held.T.values > 0), 2, held.T.values)       # 0 not held, 1 held, 2 royalty held
+ax.imshow(cells, aspect="auto", interpolation="nearest", vmin=0, vmax=2,
+          cmap=mpl.colors.ListedColormap(["#F0EFEC", SERIES["Strategy"][0], SEQUENTIAL[-1]]))
+ax.legend(handles=[mpl.patches.Patch(color=SERIES["Strategy"][0], label="Mining company"),
+                   mpl.patches.Patch(color=SEQUENTIAL[-1], label="Royalty / streaming")], loc="lower left", fontsize=8)
+ax.set_yticks(range(held.shape[1]), [cname(uni.loc[t, "name"]) for t in held.columns], fontsize=7.5)
 years = [i for i, d in enumerate(held.index) if d.month == 12 and d.year % 5 == 0]
 ax.set_xticks(years, [held.index[i].year for i in years]); ax.grid(False)
 always = [uni.loc[t, "name"] for t in held.columns if held[t].mean() > 0.9]
+finding(f"{held.shape[1]} different miners entered the top 10 over {len(held)} quarterly rebalances" +
+        (f"; {' and '.join(always[:2])} were held in almost every quarter." if always else "."))
 titled(fig, f"{held.shape[1]} miners were in the top 10 at some point" +
        (f"; {' and '.join(always[:2])} almost throughout" if always else ""),
-       "Holdings after each quarterly rebalance (blue = held), in order of first entry")
+       "Holdings after each quarterly rebalance (coloured = held), in order of first entry")
 plt.show()
-held.sum().sort_values(ascending=False).rename("Quarters held").to_frame().T"""),
+n_held = held.sum()
+most = pd.DataFrame({"HQ": [uni.loc[t, "country"] for t in held.columns], "Quarters held": n_held.astype(int).values,
+                     "Share of quarters": (n_held / len(held)).values,
+                     "First held": [held.index[held[t] > 0][0].strftime("%b %Y") for t in held.columns],
+                     "Last held": [held.index[held[t] > 0][-1].strftime("%b %Y") for t in held.columns]},
+                    index=[cname(uni.loc[t, "name"]) for t in held.columns])
+show(most.sort_values("Quarters held", ascending=False).head(10), {"Share of quarters": PCT1},
+     f"The ten miners held in the most quarters (of {len(held)} rebalances)", bold=None)"""),
 
-    md("## 5. Cumulative performance (all series start at 1)"),
+    md(f"### {NUM['portfolio']}.2 Current holdings"),
+    code("""last_rb = max(res["holdings"])                                     # last rebalance date
+hold = res["holdings"][last_rb]
+w_now = res["weights"].loc[res["weights"].index[res["weights"].index > last_rb][0]]    # weights after that rebalance
+now = pd.DataFrame({
+    "Company": [uni.loc[t, "name"] for t in hold], "HQ": [uni.loc[t, "country"] for t in hold],
+    "Metal": [uni.loc[t, "metal"] for t in hold],
+    "Type": ["Royalty / streaming" if uni.loc[t, "royalty"] else "Mining company" for t in hold],
+    "Market cap ($bn)": [mcap.loc[last_rb, t] / 1e9 for t in hold], "Weight": [w_now[t] for t in hold]}).sort_values(
+    "Market cap ($bn)", ascending=False)
+now.index = range(1, len(now) + 1)
+now.loc["IEF"] = ["iShares 7-10 Year Treasury ETF", "United States", "", "Treasury ETF", np.nan, w_now["IEF"]]
+now.loc["Total"] = ["", "", "", "", np.nan, now["Weight"].sum()]
+finding(f"After the {last_rb:%d %b %Y} rebalance the simulated portfolio holds the {len(hold)} largest developed-market "
+        f"miners at {PCT1(w_now[hold].mean())} each ({PCT1(w_now[hold].sum())} in total) and {PCT1(w_now['IEF'])} in IEF. "
+        f"Together they are worth ${now['Market cap ($bn)'].sum():,.0f}bn; the largest is {now['Company'].iloc[0]}.")
+show(now, {"Market cap ($bn)": num(1), "Weight": PCT1}, f"Portfolio after the {last_rb:%d %b %Y} rebalance (simulated)",
+     bold="Total")
+small("Weights are those set at the rebalance; they drift with returns until the next one. Market cap: Morningstar, "
+      "USD, at the rebalance date.")"""),
+
+    md(f"### {NUM['portfolio']}.3 Concentration"),
+    code("""W = res["weights"]
+mw = W[[c for c in W.columns if c in uni.index]]                      # miner weights, share of total capital
+sleeve = mw.sum(axis=1)
+srt = -np.sort(-mw.to_numpy(), axis=1)                               # each month's weights, largest first
+conc = pd.DataFrame({"Largest holding": srt[:, 0], "Top 5 holdings": srt[:, :5].sum(axis=1),
+                     "Top 5, share of miner sleeve": srt[:, :5].sum(axis=1) / sleeve.to_numpy(),
+                     "Effective number of miners": 1 / ((mw.div(sleeve, axis=0)) ** 2).sum(axis=1).to_numpy(),
+                     "Miners held": (mw > 0).sum(axis=1).to_numpy()}, index=W.index)
+target = mw.iloc[0].max()                                            # equal weight at a rebalance
+rows = {}
+for label, lo, hi in REGIMES + [("Full sample", conc.index[0], END)]:
+    c = conc.loc[lo:hi]
+    rows[label] = {"Largest holding, average": c["Largest holding"].mean(), "Largest holding, maximum": c["Largest holding"].max(),
+                   "Top 5, share of miner sleeve": c["Top 5, share of miner sleeve"].mean(),
+                   "Effective number of miners": c["Effective number of miners"].mean(),
+                   "Miners held": c["Miners held"].mean()}
+finding(f"The largest single holding averaged {PCT1(conc['Largest holding'].mean())} of capital and peaked at "
+        f"{PCT1(conc['Largest holding'].max())}; the equal-weight target is {PCT1(target)}. The five largest holdings "
+        f"averaged {PCT1(conc['Top 5, share of miner sleeve'].mean())} of the miner sleeve "
+        f"(equal weight would give 50.0%), and the portfolio behaved like "
+        f"{conc['Effective number of miners'].mean():.1f} equally weighted miners.")
+show(pd.DataFrame(rows).T, {"Largest holding, average": PCT1, "Largest holding, maximum": PCT1,
+                            "Top 5, share of miner sleeve": PCT1, "Effective number of miners": num(1),
+                            "Miners held": num(1)},
+     "Portfolio concentration by period (month-start weights, after any rebalance)", bold="Full sample")
+small("Largest and top-5 holdings are shares of total capital except where stated. Effective number of miners = "
+      "1 / sum of squared weights within the miner sleeve (10 for equal weights); weights drift between rebalances.")
+fig, ax = plt.subplots(figsize=(10, 3.4))
+ax.plot(conc.index, conc["Largest holding"], **{**sstyle("Strategy"), "lw": 1.3})
+ax.axhline(target, color="#6F6D66", lw=1, ls="--")
+ax.annotate(f"equal-weight target {PCT1(target)}", (conc.index[-1], target), xytext=(6, 0), textcoords="offset points",
+            va="center", fontsize=8.5, color="#52514E", annotation_clip=False)
+ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0, decimals=0)); ax.set_ylim(0, 0.08)
+ax.set_xlim(conc.index[0], conc.index[-1]); ax.margins(x=0)
+titled(fig, f"Drift between rebalances lifts the largest holding to at most {PCT1(conc['Largest holding'].max())} of capital",
+       "Largest single holding, share of total capital (month-start weights)")
+plt.show()"""),
+
+    md(sec("growth", "Cumulative performance (all series start at 1)")),
     code("""wealth = cumulative(series)
 fig, ax = plt.subplots(figsize=(10, 4.6))
+for k, (lab, lo, hi) in enumerate(REGIMES):          # faint bands: the three periods used in Sections 7 and 10
+    ax.axvspan(pd.Timestamp(lo), pd.Timestamp(hi), color="#F0EFEC" if k % 2 == 0 else "white", zorder=0, lw=0)
+    ax.text(pd.Timestamp(lo) + (pd.Timestamp(hi) - pd.Timestamp(lo)) / 2, 0.985, lab, transform=ax.get_xaxis_transform(),
+            ha="center", va="top", fontsize=8, color="#6F6D66")
 for c in reversed(wealth.columns):                    # Strategy drawn last, on top
     ax.plot(wealth.index, wealth[c], **sstyle(c))
 ax.set_yscale("log")
@@ -207,69 +392,127 @@ ax.yaxis.set_major_locator(mpl.ticker.FixedLocator([0.5, 1, 2, 4, 8, 16, 32]))
 ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: f"${v:g}"))
 ax.yaxis.set_minor_formatter(mpl.ticker.NullFormatter()); ax.tick_params(axis="y", which="minor", length=0)
 ax.set_xlim(wealth.index[0], wealth.index[-1]); ax.margins(x=0)
-end_labels(ax, wealth, log=True)
+end_labels(ax, wealth, log=True, values=True)
+last = wealth.ffill().iloc[-1]
+finding(f"$1 invested in {wealth.index[0]:%b %Y} grew to ${last['Strategy']:.2f} in the strategy, against "
+        f"${last[PRIMARY_BENCH]:.2f} in the benchmark, ${last['GDX (VanEck Gold Miners)']:.2f} in GDX and "
+        f"${last['Gold (GLD; LBMA gold before 2004)']:.2f} in gold.")
 titled(fig, f"$1 grew to ${wealth['Strategy'].iloc[-1]:.2f} in the strategy and "
             f"${wealth[PRIMARY_BENCH].iloc[-1]:.2f} in its benchmark",
        f"Growth of $1, log scale, {wealth.index[0]:%b %Y} – {wealth.index[-1]:%b %Y} (the peer fund from its launch)")
 plt.show()
-wealth.ffill().iloc[-1].round(2).rename("Value of $1 at end").to_frame().T"""),
+ends = pd.DataFrame({"Starts": [series[c].first_valid_index().strftime("%b %Y") for c in series.columns],
+                     "Value of $1 at end ($)": wealth.ffill().iloc[-1].values}, index=series.columns)
+show(ends, {"Value of $1 at end ($)": RATIO2}, f"Value of $1 invested at the start, at {wealth.index[-1]:%b %Y}")"""),
 
-    md("""## 6. Performance measures
-All measures use monthly returns, measured against the primary benchmark (**40% GDX / 60% IEF**, rebalanced
-quarterly on the same dates as the strategy, so both follow the same rebalancing rule; other mixes likewise).
+    md(sec("perf", "Performance measures") + f"""
+All measures use monthly returns and are measured against the primary benchmark (**40% GDX / 60% IEF**, rebalanced
+quarterly like the strategy; the other mixes likewise).
 
-* **CAGR** = compound annual growth rate, what $1 actually grew at. **Mean return (ann.)** = mean monthly return × 12
-  (arithmetic; higher than CAGR for volatile series, e.g. GDX). **Volatility** = monthly standard deviation × √12.
-* **Sharpe ratio** = annualized mean excess return over the T-bill rate ÷ annualized volatility of excess returns.
-* **Alpha, beta**: OLS of monthly excess returns on benchmark excess returns. Alpha × 12; **beta is not annualized**.
-* **Information ratio** = annualized mean active return (strategy − benchmark) ÷ annualized tracking error.
-* Strategy returns are net of trading costs (see Section 7 for sensitivity)."""),
-    code("""perf = performance_table(series, bench[PRIMARY_BENCH], rf)
-fmt = {c: "{:.1%}" for c in ["CAGR", "Mean return (ann.)", "Ann. volatility", "Alpha (ann.)", "Tracking error",
-                              "Max drawdown"]}
-fmt.update({c: "{:.2f}" for c in ["Sharpe ratio", "Alpha t-stat", "Beta", "Information ratio"]})
-fmt["Months"] = "{:.0f}"
-table(perf, fmt, f"Performance measures, {strat.index[0]:%b %Y} – {strat.index[-1]:%b %Y} "
-                 f"(relative measures against {PRIMARY_BENCH})")"""),
-    code("""fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharey=True)
+* **CAGR**: compound annual growth rate. **Mean return** = mean monthly return × 12 (arithmetic, so above CAGR for
+  volatile series such as GDX). **Volatility** = monthly standard deviation × √12.
+* **Sharpe ratio**: annualized mean excess return over the T-bill rate ÷ annualized volatility of excess returns.
+* **Alpha, beta**: OLS of monthly excess returns on the benchmark's. Alpha × 12; beta is not annualized.
+* **Information ratio**: annualized mean active return ÷ annualized tracking error.
+* Strategy returns are net of costs; {ref("risk")} shows the sensitivity."""),
+    code("""fmt = PERF_FMT                                       # also used by the tables further down
+d_cagr = perf.loc[S, "CAGR"] - perf.loc[B, "CAGR"]
+better = [sstyle(n)["label"] for n in perf.index if perf.loc[n, "Sharpe ratio"] > perf.loc[S, "Sharpe ratio"]]
+finding(f"Compound return was {PCT1(abs(d_cagr))} a year {'above' if d_cagr > 0 else 'below'} the benchmark's "
+        f"({PCT1(perf.loc[S, 'CAGR'])} against {PCT1(perf.loc[B, 'CAGR'])}); Sharpe ratio "
+        f"{RATIO2(perf.loc[S, 'Sharpe ratio'])} against {RATIO2(perf.loc[B, 'Sharpe ratio'])}, information ratio "
+        f"{RATIO2(perf.loc[S, 'Information ratio'])}." +
+        (f" Higher Sharpe ratios in this sample: {', '.join(better)}." if better else ""))
+show(perf, fmt, f"Performance measures, {strat.index[0]:%b %Y} – {strat.index[-1]:%b %Y} "
+                f"(relative measures against {PRIMARY_BENCH})")"""),
+    code("""fig, axes = plt.subplots(1, 4, figsize=(11, 3.4), sharey=True)
 order = list(perf.index)[::-1]
-for ax, col, fmt_ in zip(axes, ["CAGR", "Ann. volatility", "Sharpe ratio"], ["{:.1%}", "{:.1%}", "{:.2f}"]):
+for ax, col, f_ in zip(axes, ["CAGR", "Ann. volatility", "Sharpe ratio", "Max drawdown"], [PCT1, PCT1, RATIO2, PCT1]):
     for i, nme in enumerate(order):
-        col_ = SERIES[nme][0] if nme in ("Strategy", PRIMARY_BENCH) else "#B9B7AF"
-        ax.plot([0, perf.loc[nme, col]], [i, i], color="#ECEBE5", lw=1, zorder=1)
-        ax.scatter(perf.loc[nme, col], i, s=46 if nme == "Strategy" else 30, color=col_, zorder=2)
-        ax.annotate(fmt_.format(perf.loc[nme, col]), (perf.loc[nme, col], i), xytext=(6, 0),
-                    textcoords="offset points", va="center", fontsize=7.5, color="#52514E")
+        v, col_ = perf.loc[nme, col], (SERIES[nme][0] if nme in ("Strategy", PRIMARY_BENCH) else "#B9B7AF")
+        ax.plot([0, v], [i, i], color="#ECEBE5", lw=1, zorder=1)
+        ax.scatter(v, i, s=46 if nme == "Strategy" else 30, color=col_, zorder=2)
+        ax.annotate(f_(v), (v, i), xytext=(6 if v >= 0 else -6, 0), textcoords="offset points", va="center",
+                    ha="left" if v >= 0 else "right", fontsize=7.5, color="#52514E")
     ax.set_title(col); ax.grid(False); ax.set_xticks([])
+    lo_, hi_ = ax.get_xlim(); ax.set_xlim(lo_ - 0.12 * (hi_ - lo_) * (col == "Max drawdown"), hi_)
 axes[0].set_yticks(range(len(order)), [sstyle(nme)["label"] for nme in order])
-d_sr = perf.loc["Strategy", "Sharpe ratio"] - perf.loc[PRIMARY_BENCH, "Sharpe ratio"]
-d_cagr = (perf.loc["Strategy", "CAGR"] - perf.loc[PRIMARY_BENCH, "CAGR"]) * 100
-titled(fig, f"Similar risk to the benchmark, {d_cagr:+.1f} pt a year more compound return; Sharpe {d_sr:+.2f}")
+titled(fig, f"Strategy against benchmark: CAGR {PCT1(perf.loc[S, 'CAGR'])} vs {PCT1(perf.loc[B, 'CAGR'])}, volatility "
+            f"{PCT1(perf.loc[S, 'Ann. volatility'])} vs {PCT1(perf.loc[B, 'Ann. volatility'])}, Sharpe "
+            f"{RATIO2(perf.loc[S, 'Sharpe ratio'])} vs {RATIO2(perf.loc[B, 'Sharpe ratio'])}")
 plt.show()"""),
 
-    md("## 7. Drawdowns, turnover and transaction costs"),
+    md(sec("regime", "Returns by regime") + f"""
+The three periods are those of the parameter study ({ref("study")}): 2000-2009 was not seen until the design was
+fixed, 2010-2017 is the study's in-sample period and 2018-2026 its second out-of-sample period. Alpha and its
+t-statistic are measured against 40% GDX / 60% IEF inside each period."""),
+    code("""reg = {}
+for label, lo, hi in REGIMES + [("Full sample", START, END)]:
+    m = (strat.index >= lo) & (strat.index <= hi)
+    for name, r in [(S, strat), (B, bench[B])]:
+        reg[(label, name)] = metrics(r[m], bench[B][m], rf[m])
+regime = pd.DataFrame(reg).T[["CAGR", "Ann. volatility", "Sharpe ratio", "Alpha (ann.)", "Alpha t-stat", "Max drawdown",
+                              "Months"]]
+for k in regime.index:
+    if k[1] == B:                                                    # the benchmark has no alpha against itself
+        regime.loc[k, ["Alpha (ann.)", "Alpha t-stat"]] = np.nan
+cg = lambda lab, name: regime.loc[(lab, name), "CAGR"]
+finding("Compound return, strategy against benchmark: " +
+        "; ".join(f"{lab} {PCT1(cg(lab, S))} against {PCT1(cg(lab, B))}" for lab, _, _ in REGIMES) +
+        ". Alpha t-statistic: " + ", ".join(f"{RATIO2(regime.loc[(lab, S), 'Alpha t-stat'])} in {lab}"
+                                           for lab, _, _ in REGIMES) + ".")
+show(regime, PERF_FMT, "Strategy and benchmark by period", bold=lambda r: r == S or (isinstance(r, tuple) and r[1] == S))
+fig, ax = plt.subplots(figsize=(10, 3.6))
+show_series = [S, B, "GDX (VanEck Gold Miners)", "Gold (GLD; LBMA gold before 2004)"]
+labels = [lab for lab, _, _ in REGIMES] + ["Full sample"]
+width = 0.2
+for j, name in enumerate(show_series):
+    vals = []
+    for lab, lo, hi in REGIMES + [("Full sample", START, END)]:
+        m = (series.index >= lo) & (series.index <= hi)
+        vals.append(metrics(series[name][m], bench[B][m], rf[m])["CAGR"])
+    xs = np.arange(len(labels)) + (j - 1.5) * width
+    ax.bar(xs, vals, width * 0.92, color=sstyle(name)["color"], label=sstyle(name)["label"])
+    for x, v in zip(xs, vals):
+        ax.annotate(minus(f"{v * 100:.1f}"), (x, v), xytext=(0, 3 if v >= 0 else -9), textcoords="offset points",
+                    ha="center", fontsize=7.5, color="#52514E")
+ax.axhline(0, color="#C3C2B7", lw=0.8)
+lo_, hi_ = ax.get_ylim(); ax.set_ylim(lo_, hi_ + 0.05)           # room for the legend
+ax.set_xticks(range(len(labels)), labels); ax.grid(False)
+ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0, decimals=0)); ax.legend(ncol=4)
+d_ = [cg(lab, S) - cg(lab, B) for lab, _, _ in REGIMES]
+titled(fig, "Strategy minus benchmark compound return: " + ", ".join(
+    f"{d * 100:+.1f} pt in {lab}" for d, (lab, _, _) in zip(d_, REGIMES)), "Compound annual growth rate by period")
+plt.show()"""),
+
+    md(sec("risk", "Drawdowns, turnover and transaction costs")),
     code("""dd = wealth / wealth.cummax() - 1
 fig, ax = plt.subplots(figsize=(10, 3.4))
 ax.fill_between(dd.index, dd["Strategy"], 0, color=SERIES["Strategy"][0], alpha=0.16, lw=0)
-for c in [PRIMARY_BENCH, "GDX (VanEck Gold Miners)", "Strategy"]:
-    ax.plot(dd.index, dd[c], **sstyle(c))
-ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0)); ax.legend(ncol=3)
+for c in [PRIMARY_BENCH, "GDX (VanEck Gold Miners)", "Strategy"]:   # the legend gives each series' deepest fall
+    ax.plot(dd.index, dd[c], **{**sstyle(c), "label": f"{sstyle(c)['label']}: {PCT1(dd[c].min())} in {dd[c].idxmin():%b %Y}"})
+    ax.scatter([dd[c].idxmin()], [dd[c].min()], s=20, color=sstyle(c)["color"], zorder=3)
+ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0)); ax.legend(loc="lower left", title="Deepest fall",
+                                                                         alignment="left")
 ax.set_xlim(dd.index[0], dd.index[-1]); ax.margins(x=0)
+finding(f"The strategy's deepest fall was {PCT1(dd['Strategy'].min())} (trough {dd['Strategy'].idxmin():%b %Y}), against "
+        f"{PCT1(dd[PRIMARY_BENCH].min())} for the benchmark and {PCT1(dd['GDX (VanEck Gold Miners)'].min())} for GDX. "
+        f"Trading costs average {BP1(cost_pa)} a year; the all-in fee is {BP1(MGMT_FEE)} a year.")
 titled(fig, f"The deepest fall was {dd['Strategy'].min():.1%}, against {dd[PRIMARY_BENCH].min():.1%} for the "
             f"benchmark and {dd['GDX (VanEck Gold Miners)'].min():.1%} for GDX", "Drawdown from the previous peak")
 plt.show()
 to = res["turnover"].iloc[1:]
-print(f"Turnover (buys + sells, all assets incl. the bond ETF): {to.sum() / (len(strat) / 12):.0%} of capital a year "
-      f"(one-way about {to.sum() / (len(strat) / 12) / 2:.0%})")
-print(f"Average trading cost: {res['cost'].sum() / (len(strat) / 12):.3%} of capital a year")"""),
-    md("Fee sensitivity (trading costs at the base case)."),
-    code("""fee_rows = {}
-for fee in [0.0, 0.0015, 0.0025, 0.0040, 0.0051]:
+small(f"<b>Turnover</b> (buys + sells in all assets, including the bond ETF): {PCT1(to.sum() / (len(strat) / 12))} of "
+      f"capital a year (one-way about {PCT1(to.sum() / (len(strat) / 12) / 2)}). <b>Average trading cost:</b> "
+      f"{BP1(res['cost'].sum() / (len(strat) / 12))} of capital a year.")"""),
+    code("""fee_labels = {0.0: "No fee", 0.0015: "0.15% (institutional, base case)", 0.0025: "0.25% (standard class)",
+              0.0040: "0.40% (retail class)", 0.0051: "0.51% (GDX expense ratio)"}
+fee_rows = {}
+for fee, label in fee_labels.items():
     m = metrics(backtest(data, fee_pa=fee)["returns"], bench[PRIMARY_BENCH], rf)
-    fee_rows[f"{fee:.2%} fee"] = {k: m[k] for k in ["CAGR", "Sharpe ratio", "Alpha (ann.)", "Alpha t-stat"]}
-pd.DataFrame(fee_rows).T.style.format({"CAGR": "{:.2%}", "Alpha (ann.)": "{:.2%}", "Sharpe ratio": "{:.2f}",
-                                       "Alpha t-stat": "{:.2f}"})"""),
-    md("Trading-cost sensitivity (management fee at the base case): no costs, institutional, double, and retail-style."),
+    fee_rows[label] = {k: m[k] for k in ["CAGR", "Sharpe ratio", "Alpha (ann.)", "Alpha t-stat"]}
+show(pd.DataFrame(fee_rows).T, PERF_FMT, "Sensitivity to the all-in fee (trading costs at the base case)",
+     bold=fee_labels[0.0015])"""),
     code("""cost_cases = {"No costs": (0, 0, 0), "Institutional (base)": (5, 15, 1),
               "2x institutional": (10, 30, 2), "Retail-style": (20, 60, 5)}
 rows = {}
@@ -279,11 +522,15 @@ for name, (us, intl, etf) in cost_cases.items():
         m = metrics(out["returns"], bench[PRIMARY_BENCH], rf)
         rows[(name, {"M": "Monthly", "Q": "Quarterly", "A": "Annual"}[freq])] = {
             "CAGR": m["CAGR"], "Sharpe ratio": m["Sharpe ratio"], "Alpha (ann.)": m["Alpha (ann.)"],
-            "Information ratio": m["Information ratio"], "Cost per year": out["cost"].sum() / (len(strat) / 12)}
-pd.DataFrame(rows).T.style.format({"CAGR": "{:.2%}", "Alpha (ann.)": "{:.2%}", "Cost per year": "{:.3%}",
-                                   "Sharpe ratio": "{:.2f}", "Information ratio": "{:.2f}"})"""),
+            "Information ratio": m["Information ratio"], "Trading cost a year": out["cost"].sum() / (len(strat) / 12)}
+show(pd.DataFrame(rows).T, {**PERF_FMT, "Trading cost a year": BP1},
+     "Sensitivity to trading costs and rebalancing frequency (fee at the base case)",
+     bold=lambda r: r == ("Institutional (base)", "Quarterly"),
+     note="Cases: no costs; institutional (5 / 15 / 1 bp for US shares / non-US shares / Treasury ETF, base case); "
+          "double; retail-style (20 / 60 / 5 bp). Each case is run with monthly, quarterly and annual rebalancing.")"""),
 
-    md("## 8. Robustness: changing one assumption at a time"),
+    md(sec("robust", "Robustness: changing one assumption at a time") +
+       "\nEach row changes one design choice of the default strategy and leaves the rest unchanged."),
     code("""variants = {
     "Default (40%, N=10, equal, IEF, quarterly, developed HQ)": {},
     "Market-cap weighting": {"weighting": "mcap"},
@@ -304,23 +551,25 @@ for name, kw in variants.items():
     m = metrics(r, bench[PRIMARY_BENCH], rf)
     rob[name] = {k: m[k] for k in ["CAGR", "Ann. volatility", "Sharpe ratio", "Alpha (ann.)", "Beta",
                                    "Information ratio", "Max drawdown"]}
-pd.DataFrame(rob).T.style.format({"CAGR": "{:.1%}", "Ann. volatility": "{:.1%}", "Alpha (ann.)": "{:.1%}",
-                                  "Max drawdown": "{:.1%}", "Sharpe ratio": "{:.2f}", "Beta": "{:.2f}",
-                                  "Information ratio": "{:.2f}"})"""),
+rd = pd.DataFrame(rob).T
+finding(f"Across the {len(rd)} variants CAGR ranges from {PCT1(rd['CAGR'].min())} to {PCT1(rd['CAGR'].max())} and the "
+        f"Sharpe ratio from {RATIO2(rd['Sharpe ratio'].min())} to {RATIO2(rd['Sharpe ratio'].max())}; alpha against the "
+        f"benchmark is positive in {int((rd['Alpha (ann.)'] > 0).sum())} of {len(rd)}.")
+show(rd, PERF_FMT, "One assumption changed at a time, all others at the default",
+     bold=list(variants)[0])"""),
 
-    md("""## 9. Parameter study (design research)
+    md(sec("study", "Parameter study (design research)") + f"""
 Before launching a systematic fund, a manager tests how sensitive the rule is to its design choices. This section
-runs **every combination** of: share of capital in miners (20%-100%), number of miners N (5, 8, 10, 12, 15),
-equal vs market-cap weighting, developed-market HQs only vs including emerging markets, silver miners in or out,
-and royalty companies in or out: **720 backtests**, all with the default bond ETF, rebalancing, costs and fee.
+runs **every combination** of: share of capital in miners (20%-100%), number of miners N (5, 8, 10, 12, 15), equal
+vs market-cap weighting, developed-market HQs only vs all, silver miners in or out, and royalty companies in or out:
+**720 backtests**, all with the default bond ETF, rebalancing, costs and fee.
 
-Combinations are compared on the **Sharpe ratio** (return per unit of risk, so a higher miner share does not win
-just by taking more risk). To check for **selection bias**, designs are ranked **in-sample on 2010-2017** (the
-period the study was first set up on, with the API data from 2010) and then evaluated on **two out-of-sample
-periods**: **2018-2026**, and **2000-2009**, added later with the Morningstar data. A design that is genuinely
-robust should rank well in every period; one that is merely lucky will not. Each period is only 8-10 years and
-roughly one phase of the gold cycle (2000-2009 bull market, 2011-2015 bust, 2018-2026 recovery), so single-period
-rankings are noisy.
+Designs are compared on the **Sharpe ratio**, so a higher miner share does not win simply by taking more risk. To
+check for **selection bias**, they are ranked **in-sample on 2010-2017** (the period the study was first set up on,
+with the API data from 2010) and evaluated on two **out-of-sample periods**: **2018-2026** and **2000-2009** (added
+with the Morningstar data). A robust design ranks well in every period; a lucky one does not. Each period is only
+8-10 years and roughly one phase of the gold cycle (2000-2009 bull market, 2011-2015 bust, 2018-2026 recovery), so
+single-period rankings are noisy.
 
 **How our design was chosen.** The core rule (40% in miners, the 10 largest, equal weight, IEF) was the group's
 first choice, made before any backtest. Royalty companies were in the universe from the start; silver miners were
@@ -329,7 +578,7 @@ formalises the group's original "no high-risk countries" rule (MSCI classificati
 argued for before testing and confirmed when a first test showed high turnover with monthly rebalancing. These
 refinements were made while a 2010-2026 backtest was available (the developed-HQ and rebalancing variants were
 backtested), but the group did not choose any of them on returns. The years **2000-2009** were not seen until the
-design was fixed: the cleanest out-of-sample test of the whole design (Section 10). The parameter study itself was
+design was fixed: the cleanest out-of-sample test of the whole design ({ref("checks")}). The parameter study itself was
 run after the design was fixed and was not used to choose it."""),
     code("""study = param_study(data)        # in = STUDY_IN_START..STUDY_SPLIT (2010-2017); out = 2018-; pre = 2000-2009
 for p in ["out", "pre"]:
@@ -337,41 +586,81 @@ for p in ["out", "pre"]:
 params = ["miner_weight", "n", "weighting", "markets", "include_silver", "include_royalty"]
 is_default = ((study["weighting"] == "equal") & (study["markets"] == "developed")
               & study["include_silver"] & study["include_royalty"])
-heat = study[is_default].pivot(index="n", columns="miner_weight", values="sharpe_full")
-fig, ax = plt.subplots(figsize=(9, 3.6))
+d = study[is_default & (study["miner_weight"].round(2) == 0.4) & (study["n"] == 10)].iloc[0]     # our design
+rho = lambda a, b: study[f"sharpe_{a}"].corr(study[f"sharpe_{b}"], method="spearman")
+from statistics import NormalDist
+t_bonf = NormalDist().inv_cdf(1 - 0.05 / len(study))           # one-sided 5%, Bonferroni over all designs
+finding(f"Design rankings are unstable across periods: the Sharpe-ratio rank correlation is {rho('in', 'out'):+.2f} "
+        f"between 2010-17 and 2018-26 and {rho('in', 'pre'):+.2f} between 2010-17 and 2000-09. Our design ranks "
+        f"{int(d['rank_in'])}, {int(d['rank_out'])} and {int(d['rank_pre'])} of {len(study)} in 2010-17, 2018-26 and "
+        f"2000-09. The best full-sample alpha t-stat of any design is {study['tstat_full'].max():.2f}, below the "
+        f"multiple-testing bar of {t_bonf:.1f}.")
+panels = [("sharpe_full", "Full sample"), ("sharpe_in", "In-sample 2010-17"),
+          ("sharpe_out", "Out-of-sample 2018-26"), ("sharpe_pre", "2000-09")]
+heats = {col: study[is_default].pivot(index="n", columns="miner_weight", values=col) for col, _ in panels}
+vmin, vmax = min(np.nanmin(h.values) for h in heats.values()), max(np.nanmax(h.values) for h in heats.values())
 cmap = mpl.colors.LinearSegmentedColormap.from_list("seq", SEQUENTIAL)
-im = ax.imshow(heat.values, cmap=cmap, aspect="auto")
-ax.set_xticks(range(heat.shape[1]), [f"{x:.0%}" for x in heat.columns])
-ax.set_yticks(range(heat.shape[0]), heat.index); ax.grid(False)
-mid = np.nanmean([np.nanmin(heat.values), np.nanmax(heat.values)])
-for i in range(heat.shape[0]):
-    for j in range(heat.shape[1]):
-        ax.text(j, i, f"{heat.values[i, j]:.2f}", ha="center", va="center", fontsize=8,
-                color="white" if heat.values[i, j] > mid else "#1B1B19")
-i0, j0 = list(heat.index).index(10), [round(x, 2) for x in heat.columns].index(0.4)
-ax.add_patch(plt.Rectangle((j0 - 0.5, i0 - 0.5), 1, 1, fill=False, lw=2, ec="#1B1B19"))
-ax.set_xlabel("Share of capital in miners"); ax.set_ylabel("Number of miners (N)")
-best = heat.stack().idxmax()
-titled(fig, f"Full-sample Sharpe ratio is highest at {best[1]:.0%} in miners, N = {best[0]} ({heat.max().max():.2f}); "
-            f"our design (outlined) {heat.loc[10, heat.columns[j0]]:.2f}",
-       "Sharpe ratio, full sample (equal weight, developed HQ, silver and royalty included)")
-fig.colorbar(im, ax=ax, shrink=0.8); plt.show()"""),
-    md("**Average effect of each choice** (mean Sharpe across all other combinations):"),
-    code("""marg = []
-for p in params:
-    g = study.groupby(p)[["sharpe_full", "sharpe_in", "sharpe_out", "sharpe_pre"]].mean()
-    marg += [{"Dimension": p, "Choice": str(k), **v} for k, v in g.round(3).to_dict("index").items()]
-pd.DataFrame(marg).set_index(["Dimension", "Choice"])"""),
-    md("**Top 10 by in-sample Sharpe (2010-2017) and how they did out of sample (2018-2026 and 2000-2009):**"),
+fig, axes = plt.subplots(1, 4, figsize=(11, 3.3), sharey=True)
+for ax, (col, lab) in zip(axes, panels):
+    h = heats[col]
+    im = ax.imshow(h.values, cmap=cmap, aspect="auto", vmin=vmin, vmax=vmax)     # one colour scale for all periods
+    ax.set_xticks(range(h.shape[1]), [f"{x * 100:.0f}" for x in h.columns], fontsize=7.5)
+    ax.set_yticks(range(h.shape[0]), h.index); ax.grid(False); ax.set_title(lab)
+    for i in range(h.shape[0]):
+        for j in range(h.shape[1]):
+            ax.text(j, i, minus(f"{h.values[i, j]:.2f}"), ha="center", va="center", fontsize=6.5,
+                    color="white" if h.values[i, j] > (vmin + vmax) / 2 else "#1B1B19")
+    i0, j0 = list(h.index).index(10), [round(x, 2) for x in h.columns].index(0.4)
+    ax.add_patch(plt.Rectangle((j0 - 0.5, i0 - 0.5), 1, 1, fill=False, lw=1.8, ec="#1B1B19"))
+    ax.set_xlabel("Share of capital in miners, %")
+axes[0].set_ylabel("Number of miners (N)")
+best_w = {col: heats[col].stack().idxmax()[1] for col, _ in panels}
+titled(fig, f"The best share in miners is {best_w['sharpe_in']:.0%} in 2010-17, {best_w['sharpe_out']:.0%} in 2018-26 and "
+            f"{best_w['sharpe_pre']:.0%} in 2000-09 (our design outlined)")
+fig.colorbar(im, ax=axes, shrink=0.8, pad=0.01); plt.show()
+small("Sharpe ratio of every design with equal weight, developed HQ, silver and royalty included, in four periods. "
+      "The colour scale is the same in every panel.")
+
+# readable labels for the study tables
+DIM = {"miner_weight": "Share of capital in miners", "n": "Number of miners (N)", "weighting": "Weighting",
+       "markets": "HQ markets", "include_silver": "Silver miners", "include_royalty": "Royalty companies"}
+CHOICE = {"weighting": {"equal": "Equal", "mcap": "Market cap"}, "markets": {"developed": "Developed only", "all": "All markets"},
+          "include_silver": {True: "Included", False: "Excluded"}, "include_royalty": {True: "Included", False: "Excluded"}}
+DESIGN_NAMES = {"miner_weight": "Miners", "n": "N", "weighting": "Weighting", "markets": "HQ", "include_silver": "Silver",
+                "include_royalty": "Royalty", "rank_in": "Rank 2010-17", "rank_out": "Rank 2018-26",
+                "rank_pre": "Rank 2000-09", "sharpe_in": "Sharpe 2010-17", "sharpe_out": "Sharpe 2018-26",
+                "sharpe_pre": "Sharpe 2000-09", "sharpe_full": "Sharpe full", "tstat_in": "t-stat 2010-17",
+                "tstat_out": "t-stat 2018-26", "tstat_pre": "t-stat 2000-09", "tstat_full": "t-stat full"}
+DESIGN_FMT = {"Miners": num(0, pct=True), "N": INT0, **{n: INT0 for n in DESIGN_NAMES.values() if n.startswith("Rank")},
+              **{n: RATIO2 for n in DESIGN_NAMES.values() if n.startswith(("Sharpe", "t-stat"))}}
+
+
+def choice(p, k):
+    return f"{k:.0%}" if p == "miner_weight" else str(CHOICE[p][k]) if p in CHOICE else str(k)
+
+
+def design_view(df):
+    v = df.copy()
+    v["weighting"] = v["weighting"].map(CHOICE["weighting"])
+    v["markets"] = v["markets"].map(CHOICE["markets"])
+    for c in ("include_silver", "include_royalty"):
+        v[c] = np.where(v[c], "Yes", "No")
+    return v.rename(columns=DESIGN_NAMES)"""),
+    code("""PERIOD_NAMES = {"sharpe_full": "Full sample", "sharpe_in": "In-sample 2010-17",
+                "sharpe_out": "Out-of-sample 2018-26", "sharpe_pre": "2000-09"}
+marg = [{"Dimension": DIM[p], "Choice": choice(p, k), **dict(zip(PERIOD_NAMES.values(), v))}
+        for p in params for k, v in study.groupby(p)[list(PERIOD_NAMES)].mean().iterrows()]
+show(pd.DataFrame(marg).set_index(["Dimension", "Choice"]), {n: RATIO2 for n in PERIOD_NAMES.values()},
+     "Average Sharpe ratio by design choice", bold=None)"""),
     code("""top = study.sort_values("rank_in").head(10)
-display(top[params + ["sharpe_in", "sharpe_out", "rank_out", "sharpe_pre", "rank_pre", "sharpe_full"]].style.format(
-    {"miner_weight": "{:.0%}", **{c: "{:.2f}" for c in ["sharpe_in", "sharpe_out", "sharpe_pre", "sharpe_full"]}}))
-d = study[is_default & (study["miner_weight"].round(2) == 0.4) & (study["n"] == 10)].iloc[0]
-for a, b in [("in", "out"), ("in", "pre"), ("out", "pre")]:
-    print(f"Spearman rank correlation of Sharpe, {a} vs {b}, across {len(study)} designs: "
-          f"{study[f'sharpe_{a}'].corr(study[f'sharpe_{b}'], method='spearman'):.2f}")
-print(f"Our design (40%, N=10, equal, developed, silver+royalty): rank {int(d['rank_in'])} in-sample (2010-17), "
-      f"{int(d['rank_out'])} in 2018-26, {int(d['rank_pre'])} in 2000-09, of {len(study)}")"""),
+show(design_view(top[params + ["rank_in", "sharpe_in", "rank_out", "sharpe_out", "rank_pre", "sharpe_pre", "sharpe_full"]]),
+     DESIGN_FMT, "The ten designs with the highest in-sample Sharpe ratio (2010-17) and their ranks out of sample",
+     bold=None, hide_index=True)
+small(f"<b>Rank correlation of the Sharpe ratio across {len(study)} designs (Spearman):</b> 2010-17 vs 2018-26 "
+      f"{rho('in', 'out'):+.2f}; 2010-17 vs 2000-09 {rho('in', 'pre'):+.2f}; 2018-26 vs 2000-09 {rho('out', 'pre'):+.2f}. "
+      f"<b>Our design</b> (40%, N = 10, equal weight, developed HQ, silver and royalty included) ranks "
+      f"{int(d['rank_in'])} in 2010-17, {int(d['rank_out'])} in 2018-26 and {int(d['rank_pre'])} in 2000-09, "
+      f"of {len(study)}.")"""),
     md("""**Ranking by alpha t-stat instead of Sharpe.** The Sharpe ratio rewards a higher miner share in good gold
 years; the alpha t-stat (from the regression on 40% GDX / 60% IEF) measures return beyond that exposure, scaled by
 its noise. Below: how persistent each ranking is, where our design ranks, and the designs that rank in the
@@ -386,22 +675,26 @@ for metric, label in [("sharpe", "Sharpe ratio"), ("tstat", "Alpha t-stat")]:
                       "Designs above median in all three": len(above_median_both(study, metric, PERIODS3)),
                       **{f"Our design: rank {p}": int(rk[p][ours]) for p in PERIODS3},
                       **{f"Our design: {label} {p}": study.loc[ours, f"{metric}_{p}"] for p in PERIODS3}}
-from statistics import NormalDist
-t_bonf = NormalDist().inv_cdf(1 - 0.05 / len(study))           # one-sided 5%, Bonferroni over all designs
-print(f"Highest full-sample alpha t-stat among {len(study)} designs: {study['tstat_full'].max():.2f}. "
-      f"With {len(study)} designs tested, a t-stat must exceed about {t_bonf:.1f} (Bonferroni, 5% one-sided) "
-      f"before the best design can be called significant; designs above that: {(study['tstat_full'] > t_bonf).sum()}.")
-pd.DataFrame(summary).T.style.format("{:.2f}", na_rep="-")"""),
+small(f"<b>Multiple testing.</b> Highest full-sample alpha t-stat among {len(study)} designs: "
+      f"{study['tstat_full'].max():.2f}. With {len(study)} designs tested, a t-stat must exceed about {t_bonf:.1f} "
+      f"(Bonferroni, 5% one-sided) before the best design can be called significant; designs above that: "
+      f"{(study['tstat_full'] > t_bonf).sum()}.")
+summ = pd.DataFrame(summary)
+summ = summ.apply(lambda r: r.map(INT0 if r.name.startswith(("Designs", "Our design: rank")) else RATIO2), axis=1)
+show(summ, None, "How persistent each ranking is, and where our design ranks (Sharpe ratio and alpha t-stat)",
+     bold=None, text=[])"""),
     code("""cols = (params + ["rank_in", "rank_out", "rank_pre"]
         + [f"{m}_{p}" for m in ("sharpe", "tstat") for p in ("in", "out", "pre", "full")])
-fmt_s = {"miner_weight": "{:.0%}", **{c: "{:.2f}" for c in cols if c.startswith(("sharpe", "tstat"))}}
 for metric, label in [("sharpe", "Sharpe ratio"), ("tstat", "alpha t-stat")]:
     both = above_median_both(study, metric, PERIODS3)
-    print(f"Ranked by {label}: {len(both)} designs in the better half in all three periods. "
-          "Share of them with each choice:")
-    print("  " + "; ".join(f"{p}: " + ", ".join(f"{k} {v:.0%}" for k, v in both[p].value_counts(normalize=True).items())
-                           for p in params))
-    display(both[cols].head(10).style.format(fmt_s).set_caption(f"Top 10 by worst of the three ranks ({label})"))"""),
+    shares = "; ".join(f"{DIM[p]}: " + ", ".join(f"{choice(p, k)} {v:.0%}"
+                                                 for k, v in both[p].value_counts(normalize=True).items())
+                       for p in params)
+    small(f"<b>Ranked by {label}:</b> {len(both)} designs are in the better half in all three periods. "
+          f"Share of them with each choice: {shares}.")
+    show(design_view(both[cols].head(10)), DESIGN_FMT,
+         f"Top 10 of the designs in the better half in all three periods, ranked by {label} (worst of the three ranks)",
+         bold=None, hide_index=True, highlight=[ours])"""),
     md("""**Disclosure.** The strategy's design choices were studied on historical data. Choosing the best of many
 backtested variants overstates expected performance (selection bias / backtest overfitting), so the prospectus
 reports the chosen design's in- and out-of-sample results and the full grid rather than only the best case. A
@@ -409,7 +702,52 @@ t-stat of 2 is the bar for ONE test; across many designs some pass it by luck, s
 against the stricter multiple-testing bar printed above. Picking a design from the "better half in all three
 periods" tables would also use 2018-2026 and 2000-2009, so they would then no longer be out-of-sample."""),
 
-    md("""## 10. Data checks: stand-ins, cleaning, later start dates and an API-only replication
+    md(sec("checks", "Data and checks") + f"""
+### {NUM["checks"]}.1 Data
+| Item | Choice |
+|---|---|
+| Source | Morningstar Direct export (`MORNINGSTAR_FILES`): monthly total returns and month-end market caps, USD |
+| Universe | Every stock Morningstar classes as a gold or silver miner (plus listed gold/silver names from "Other Precious Metals & Mining"), **active and delisted**, any country (the number of candidates is printed in {ref("key")}) |
+| Sample | First decision 31 Jan 2000; monthly returns Feb 2000 to Oct 2026 |
+| Market cap | Company market cap at each month-end as published by Morningstar (point in time) |
+| Benchmarks | iShares/SPDR/VanEck ETFs from their launch; before launch a stand-in (see below) |
+| Risk-free rate | 3-month T-bill index from the export when present, else the 13-week T-bill yield (`^IRX`, Yahoo Finance) at the end of month *t*, ÷12, applied to month *t+1* (see the data note in {ref("key")}) |
+
+**Survivorship bias: much reduced, not zero.** Delisted and acquired miners are in the data (Placer Dome,
+Homestake, Goldcorp, Randgold, Yamana, Newcrest, Kirkland Lake, ...), so each quarter's top 10 is chosen from the
+companies that existed at that time, not from today's survivors. The candidate list is built from the data; the only
+hand-made inputs are listed in the core code with their reasons (royalty companies, HQ corrections, duplicate share
+lines, database errors; printed below).
+* **Acquisitions:** a company counts as trading only in months with a real return (Morningstar often keeps a market
+  cap, or a frozen 0% return, after a takeover). A holding with no return until the next rebalance earns the T-bill
+  rate (its value treated as cash).
+* **Polyus** (Russia) is written down to zero in February 2022, when foreign investors lost access.
+* **Gaps in 2000-03:** some large miners of that time are missing or incomplete in the export (Normandy Mining, TVX
+  Gold, the pre-2002 Franco-Nevada Mining Corp, Sons of Gwalia; Kinross has market caps only from Dec-2003), so the
+  earliest years are not fully free of survivorship bias; small companies' market caps in 2000-01 are less reliable."""),
+    code("""# Miners that were ever among the 15 largest developed-HQ candidates at a quarter-end
+q = mcap[mcap.index.month.isin([3, 6, 9, 12])]
+dev = [c for c in q.columns if uni.loc[c, "developed"] or c in DEVELOPED_FROM]
+qd = q[dev].copy()
+for t, d in DEVELOPED_FROM.items():
+    if t in qd:
+        qd.loc[qd.index < d, t] = np.nan
+rank = qd.rank(axis=1, ascending=False)
+top15 = rank.columns[(rank <= 15).any()]
+coverage = pd.DataFrame({
+    "Name": uni.loc[top15, "name"], "HQ": uni.loc[top15, "country"], "Metal": uni.loc[top15, "metal"],
+    "Royalty": np.where(uni.loc[top15, "royalty"].astype(bool), "yes", ""),
+    "In top 15 from": [qd[t][rank[t] <= 15].index.min().strftime("%Y-%m") for t in top15],
+    "to": [qd[t][rank[t] <= 15].index.max().strftime("%Y-%m") for t in top15],
+    "Max mcap ($bn)": mcap[top15].max() / 1e9,
+}).sort_values("In top 15 from")
+ever = mcap.notna().any()
+gone = int((ever & mcap.iloc[-1].isna()).sum())
+finding(f"The candidate list holds {int(ever.sum()):,} miners, {gone:,} of which no longer trade at {mcap.index[-1]:%b %Y}: "
+        "each quarter's top 10 is chosen from the companies that existed then, not from today's survivors.")
+show(coverage, {"Max mcap ($bn)": num(1)}, f"The {len(coverage)} miners that were among the 15 largest developed-HQ "
+     "candidates at some quarter-end", bold=None)"""),
+    md(f"""### {NUM["checks"]}.2 Stand-ins, cleaning, later start dates and an API-only replication
 **Benchmark stand-ins.** Before each benchmark ETF existed, a stand-in is used, and the real ETF from its first
 month: Vanguard Treasury / Total Bond funds for the bond ETFs (net of their own fees), the LBMA gold price and the
 MSCI ACWI index for GLD and ACWI, and for GDX a market-cap-weighted index of all gold and silver miners built from
@@ -425,12 +763,13 @@ listing (e.g. Frankfurt or OTC) for a delisted company, the primary listing was 
                    pd.DataFrame({"Reason": [f"market cap above ${lim:,}m blanked" + (f" until {u}" if u else "")
                                             for lim, u in MS_MCAP_LIMIT.values()]},
                                 index=list(MS_MCAP_LIMIT)).assign(Rule="Market cap error")])
-display(rules)
-display(pd.Series({k: (f"until {v:%b %Y}" if v is not None else "whole sample") for k, v in data["proxy_until"].items()},
-                  name="Stand-in used").to_frame())"""),
-    md("""**Out-of-sample years and later start dates.** First, the main run split into **2000-2009**, years not seen
+show(rules[["Rule", "Reason"]], None, "Hand-made exclusions and market-cap corrections (reasons are in the core code)",
+     bold=None)
+show(pd.Series({k: (f"until {v:%b %Y}" if v is not None else "whole sample") for k, v in data["proxy_until"].items()},
+               name="Stand-in used").to_frame(), None, "Stand-in series used before each benchmark ETF existed", bold=None)"""),
+    md(f"""**Out-of-sample years and later start dates.** First, the main run split into **2000-2009**, years not seen
 until the design was fixed (the cleanest out-of-sample test), and **2010-2026**, the years whose backtest was
-available while the universe and rebalancing were refined (Section 9 explains how; none was chosen on returns).
+available while the universe and rebalancing were refined ({ref("study")} explains how; none was chosen on returns).
 Then the same strategy launched in **2006** (GDX launch) or **2010**, each run from scratch on the same data.
 2000-2026 covers a full gold cycle: the 2001-2011 bull market, the 2008 crash and the 2011-2015 bust."""),
     code("""split_rows = {}
@@ -439,7 +778,8 @@ for label, lo, hi in [("2000-2009 (unseen before design was fixed)", "2000-01-01
     m_ = (strat.index >= lo) & (strat.index <= hi)
     split_rows[f"Strategy, {label}"] = metrics(strat[m_], bench[PRIMARY_BENCH][m_], rf[m_])
     split_rows[f"{PRIMARY_BENCH}, {label}"] = metrics(bench[PRIMARY_BENCH][m_], bench[PRIMARY_BENCH][m_], rf[m_])
-pd.DataFrame(split_rows).T.style.format(fmt, na_rep="-")"""),
+show(pd.DataFrame(split_rows).T, PERF_FMT, "The main run split into the years before and after the design was fixed",
+     bold=lambda r: str(r).startswith("Strategy"))"""),
     code("""def from_date(d, start):
     first = pd.Timestamp(start) - pd.offsets.MonthEnd(1)          # first decision date
     return {k: (v.loc[first:] if isinstance(getattr(v, "index", None), pd.DatetimeIndex) else v) for k, v in d.items()}
@@ -453,7 +793,8 @@ for label, start in [("2000", START), ("2006", "2006-01-01"), ("2010", "2010-01-
     sub_rows[f"Strategy, from {label}"] = metrics(r_s, b_s[PRIMARY_BENCH], rf_s)
     sub_rows[f"{PRIMARY_BENCH}, from {label}"] = metrics(b_s[PRIMARY_BENCH], b_s[PRIMARY_BENCH], rf_s)
     sub_runs[label] = r_s
-pd.DataFrame(sub_rows).T.style.format(fmt, na_rep="-")"""),
+show(pd.DataFrame(sub_rows).T, PERF_FMT, "The same strategy launched later (each run from scratch on the same data)",
+     bold=lambda r: str(r).startswith("Strategy"))"""),
     md("""**API-only replication (Yahoo Finance, from 2010).** The same strategy built only from free APIs: prices and
 FX from `yfinance`, share counts from Yahoo and the SEC EDGAR API (dated by filing date, restated for splits; before
 a company's first known count, the earliest count is back-filled, a disclosed look-ahead), market cap = close ×
@@ -475,19 +816,21 @@ if data_y is not None:
     cmp = pd.DataFrame({"Morningstar (main data), from 2010": res_10["returns"],
                         "Yahoo API-only, from 2010": res_y["returns"]})
     b_10 = benchmarks(d_10, cmp.index)
-    display(performance_table(cmp, b_10[PRIMARY_BENCH], d_10["rf"].reindex(cmp.index)).style.format(fmt, na_rep="-"))
+    show(performance_table(cmp, b_10[PRIMARY_BENCH], d_10["rf"].reindex(cmp.index)), PERF_FMT,
+         "Morningstar (complete data) against Yahoo API-only, same months", bold=None)
     same = [len(set(res_10["holdings"][t]) & set(res_y["holdings"].get(t, []))) for t in res_10["holdings"]]
-    print(f"Average number of the 10 miners held in common: {np.mean(same):.1f}")
+
     only_ms = pd.Series([x for t in res_10["holdings"] for x in res_10["holdings"][t]
                          if x not in res_y["holdings"].get(t, [])]).value_counts()
     only_ms.index = [uni.loc[x, "name"] for x in only_ms.index]
-    print("Rebalances at which a miner is held only with the Morningstar data (Yahoo cannot see it):")
-    print(only_ms.head(10).to_string())
+    small(f"On average {np.mean(same):.1f} of the 10 miners held are the same in both runs.")
+    show(only_ms.head(10).to_frame("Rebalances"), {"Rebalances": INT0},
+         "Miners held only in the Morningstar run (Yahoo cannot see them), by number of rebalances", bold=None)
 fig, ax = plt.subplots(figsize=(10, 4))
-blues = ["#0D366B", "#1C5CAB", "#5598E7"]
+blues = [SEQUENTIAL[4], SEQUENTIAL[3], SEQUENTIAL[2]]
 for k, (label, r) in enumerate(runs.items()):
     w = cumulative(r.to_frame(label))
-    ax.plot(w.index, w[label], label=label, color=blues[min(k, 2)] if "Yahoo" not in label else "#E34948",
+    ax.plot(w.index, w[label], label=label, color=blues[min(k, 2)] if "Yahoo" not in label else SERIES[PRIMARY_BENCH][0],
             ls="--" if "Yahoo" in label else "-")
 ax.set_yscale("log")
 ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: f"${v:g}"))
@@ -500,11 +843,13 @@ titled(fig, "Later start dates earn less" + gap_txt,
        "Growth of $1 by start date and data source, log scale (dashed: Yahoo API-only, no acquired miners)")
 plt.show()"""),
 
-    md("""## 11. Interactive app
-The Streamlit app lets the user change the miner/bond split, the number of miners, equal vs market-cap
-weighting, the bond ETF, the rebalancing frequency, trading costs, whether royalty/streaming companies are
-included and the benchmark used for alpha, beta and the information ratio, and
-shows the resulting performance against the benchmarks using the same code as this notebook.
+    md(sec("app", "Interactive app") + f"""
+The Streamlit app runs the same code as this notebook. In the sidebar the user can change the share of capital in
+miners, the number of miners, equal or market-cap weighting, developed or all markets, the silver and royalty
+switches, the Treasury ETF (or a mix of two), the rebalancing frequency, the share class and fees, the trading costs,
+the benchmark for alpha and beta, and the data source (Morningstar, or Yahoo API-only from 2010). A period bar sets
+the window (1 to 20 years, or since inception, with an ending month). The tabs are Overview, Returns, Risk &
+drawdowns, Benchmarks & peers, Portfolio, Design research (the parameter study of {ref("study")}) and Methodology.
 
 * App: """ + APP_URL + """
 * Repository: """ + REPO_URL),
