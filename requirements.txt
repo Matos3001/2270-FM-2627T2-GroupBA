@@ -1,0 +1,8 @@
+# Versions tested with this code (compatible minor updates allowed).
+streamlit~=1.67
+yfinance~=1.8
+pandas~=3.1
+numpy~=2.5
+plotly~=7.2
+requests~=2.34
+matplotlib~=3.11

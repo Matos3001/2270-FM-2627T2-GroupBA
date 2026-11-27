@@ -1,0 +1,118 @@
+# Project state (handoff) — FM 2270 group assignment, gold-miner strategy
+
+Last updated: 2026-11-27 (end of a long session; rewritten for the context compact). Read this first.
+
+## Assignment (`2270_FM_group_assignment_v2.pdf`, kept outside the repo in the course folder)
+Prospectus PDF (≤7 content pages incl. references and app evidence; group name + members; **later**) + Jupyter
+notebook that runs top to bottom in a **fresh Google Colab** session, reproduces every number, data via API, start/end
+dates explicit, no separate data files submitted. Optional Streamlit app (+2 marks): deployed URL + GitHub repo URL in
+prospectus and notebook, both accessible to graders. Disclose all AI use (`AI_USE_LOG.md`). **The group formulates
+its own strategy**; the brief says to *ask the instructors before using AI for strategy idea generation* → Claude
+does not propose strategy ideas (draft Moodle question was given to the user; not yet asked). Moodle allowed a
+private-key API or a GitHub-hosted file "as long as a TA can run your code on their Colab session".
+
+## Files (repo root: `C:\Users\Joao Matos\Documents\fm-gold-miners`, git; copied from the old OneDrive `code/` folder on 2026-11-27)
+| File | Role |
+|---|---|
+| `core.py` | Single source of truth (copied verbatim into the notebook): universe + Morningstar loader/cleaning, Yahoo loader, NumPy `backtest`, `benchmarks`/`mix_returns`, `param_study`/`above_median_both`, metrics, presentation constants (`SERIES`, `SEMANTIC`, `DIVERGING`, `SEQUENTIAL`, `MPL_RC`). |
+| `build_notebook.py` | Generates `FM_backtest.ipynb` (core pasted verbatim; a test checks sync). Rebuild after every core change, then re-execute. |
+| `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. |
+| `AGENTS.md` / `CLAUDE.md` | Rules for any AI coding agent working here (CLAUDE.md imports AGENTS.md). |
+| `tests/test_core.py` | 57 tests (fast engine == verbatim reference engine, loader on fake exports, stale lines, T-bill row, OLS closed form, quarterly mixes, late series, series styles, ...). |
+| `morningstar/morningstar_monthly_v2.csv` | **The data** (converted from `..._v2.xlsx` by `morningstar/convert_export.py`, identical). xlsx files git-ignored. |
+| `morningstar/EXPORT_INSTRUCTIONS.md` | How the export was made (+ supplementary primary listings). |
+| `morningstar/check_universe.py` | Old sanity script for the first export layout — **outdated** (rewrite or drop). |
+| `requirements.txt` (pinned `~=`), `requirements-dev.txt`, `README.md`, `AI_USE_LOG.md`, `.gitignore`, `.streamlit/config.toml` | Repo files. |
+| `design/` | Redesign proposal `REDESIGN.md` + `mockup.html`, and `momentum_ms_scratch.py` (scratch momentum test). |
+
+Commands (PowerShell, from the repo root): `.venv\Scripts\python.exe -m pytest -q tests` · `.venv\Scripts\python.exe build_notebook.py`
+· `.venv\Scripts\jupyter.exe nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 FM_backtest.ipynb`
+(~2 min). Python 3.12 venv in `.venv` (git-ignored; rebuild with `python -m venv .venv` + both requirements files).
+Git is installed per user (`%LOCALAPPDATA%\Programs\Git`, no admin rights on this PC); no GitHub CLI.
+
+## Strategy and data (all group decisions)
+40% miners / 60% IEF · **10 largest by market cap**, **equal weight** · **quarterly** rebalancing · GDX-style universe
+(gold + silver miners + royalty/streaming + developers) · **developed-market HQ only** (MSCI list incl. **Hong Kong**,
+so Zijin Gold International is a candidate from Sep-2025; AngloGold developed from Sep-2023; Polyus written off
+Feb-2022) · costs 5/15/1 bps (US / non-US / ETF) · **all-in fee 0.15% (institutional)**, classes 0.25%/0.40% ·
+**main data = Morningstar, Feb 2000 – Oct 2026** (`START="2000-02-01"`, `END="2026-10-31"`); Yahoo API-only replication
+from 2010 (`YAHOO_START`) in notebook §10 and as an app data toggle. Benchmark 40% GDX / 60% IEF, **mixes rebalanced
+quarterly like the strategy** (methodology fix; `BENCH_FREQ`). Others: GDX, Gold (GLD; LBMA before 2004), 60/40 and
+40/60 ACWI/AGG, 100% IEF, Konwave Gold Equity (peer).
+Design history (user, confirmed against the transcript by a review agent): 40%/N=10/equal/IEF chosen before any
+backtest; royalty always in; silver added after checking GDX's universe (user still unsure about keeping it — if
+dropped, give a design reason and disclose the study was visible); developed-HQ = the original "ex high-risk" intent,
+formalised with MSCI (the variant was backtested on 2010+ before adoption); quarterly argued before testing,
+confirmed by high monthly turnover (it backtested slightly worse on returns). These refinements were made while the
+2010-26 backtest was available, but none was chosen on returns. **2000-2009 was not seen until the design was fixed
+= cleanest out-of-sample test.** Wording in notebook §9/§10 updated accordingly (2026-11-27).
+
+Parameter-study periods (restored 2026-11-27 to the original setup): **in-sample 2010-2017** (ranking;
+`core.STUDY_IN_START`/`STUDY_SPLIT`), **out-of-sample 2018-2026** (`_out`) and **2000-2009** (`_pre`, Morningstar
+only; NaN with Yahoo). Between the Morningstar switch and this fix, the split silently made in-sample 2000-2017.
+
+## Headline numbers (Morningstar, after all review fixes)
+| | Strategy | 40% GDX/60% IEF |
+|---|---|---|
+| CAGR | 8.3% | 6.9% |
+| Mean return (×12) | 9.3% | 7.9% |
+| Volatility | 16.1% | 15.9% |
+| Sharpe | 0.46 | 0.38 |
+| Alpha (t) | 1.4% (2.36) | – |
+| Beta / Max DD | 1.00 / −33.7% | 1.00 / −38.0% |
+
+Turnover 47%/yr two-way (~24% one-way), trading costs 0.03%/yr. 2000-2009: CAGR 14.3% vs 11.3%, Sharpe 0.73 vs 0.59,
+alpha 2.5% (t 2.11). 2010-2026: 4.9% vs 4.4%, alpha 0.6% (t 0.98). Launched 2006: 6.2% vs 5.2% (t 1.83). Yahoo
+2010+: 5.7% CAGR, alpha 1.3% (t 2.10) vs Morningstar 2010+ alpha 0.6% → survivorship bias ~0.7 pt/yr. Gold 9.9%,
+GDX 8.2%, Konwave 9.0% (own window from Dec-2003). Parameter study (720 designs; in 2010-17, out 2018-26 and
+2000-09): Spearman Sharpe in-vs-out −0.73, in-vs-pre +0.66, out-vs-pre −0.21 (t-stat: −0.59 / +0.64); ours ranks
+149 / 518 / 48 on Sharpe and 127 / 514 / 17 on alpha t (in / 18-26 / 00-09); best full-sample t 3.10 < Bonferroni
+bar 3.8; 72 (Sharpe) / 93 (t) designs above median in all three periods. Yahoo source: 2 periods only. Momentum (scratch, before fixes): 12-1 among largest 20
+Sharpe 0.51 vs 0.45, edge mostly 2000-17; not adopted (user: "Not now").
+
+## Data handling (Morningstar)
+Wide export (static cols + "Monthly Return YYYY-MM USD" % + "Market Cap (in Mil) - Monthly YYYY-MM USD"); universe
+built from the data (Industry Gold/Silver + `MS_OTHER_PRECIOUS` whitelist); our names mapped by SecId (`MS_TICKERS`),
+secondary→primary listings merged (`MS_SAME`, primary first); cleaning `MS_EXCLUDE`, `MS_MCAP_LIMIT`, `MS_COUNTRY`;
+**stale lines**: a company trades only in months with a real return (frozen 0% + unchanged cap = not trading); a held
+miner with no return earns the T-bill. Stand-ins before ETFs: Vanguard funds (bonds), LBMA gold, MSCI ACWI NR (GR for
+2000), self-built cap-weighted GDX. T-bill: an export index row if present (`MS_TBILL_PATTERN`), else Yahoo `^IRX`.
+Private repo access: `REPO_RAW_URL` (unset) + Colab secret `GITHUB_TOKEN`; local file used when present.
+
+## Done this session (2026-11-27)
+Export loaded and cleaned (2 agent screens), supplementary export (v2) merged; Morningstar made the main source from
+2000; 4 review agents (correctness, efficiency, design, compliance) → fixes applied: stale/acquired lines, quarterly
+benchmark mixes, CAGR first ("Ann. return" key renamed "Mean return (ann.)"), late-series windows (Konwave),
+closed-form OLS (statsmodels dropped), vectorised engine, CSV data (3 s load), on-demand app parameter study,
+OOS/multiple-testing wording; alpha t-stat ranking + "above median in both" (notebook §9, app); visual redesign
+(theme, series palette, plotly template, masthead + KPI tiles, sidebar groups + reset, period control + compare pills,
+tabs Overview/Returns/Risk & drawdowns/Benchmarks & peers/Portfolio/Design research/Methodology, footer; notebook
+figure style with numbered "Figure n." titles computed from results, Table 1). Progress report doc for the group:
+https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo (updated 2026-11-27: restored study periods, design history,
+redesign done). Later the same day: live light/dark switching, parameter study restored to in 2010-17 / out 2018-26
+and 2000-09, project copied out of OneDrive into this git repo.
+
+## NEXT (in order)
+1. **User:** small Morningstar export — old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold
+   `0P00009MDB`, Sons of Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, + a 3-month T-bill
+   index; then merge (map in `MS_TICKERS`/`MS_SAME`), convert to CSV, re-run, update the report doc.
+2. **Group decisions open:** keep the 40%/N=10 design or change (would make the out-of-sample periods in-sample;
+   disclose); keep silver or not; benchmark for the parameter study's alpha (fixed 40/60 vs per-design matched mix vs
+   selectable, user wants GDX or 60/40 ACWI/AGG as choices); confirm the design history with all members; ask Moodle
+   about AI strategy ideas.
+3. Verify HQs of Alacer, Centamin, Tahoe, Gatos against filings (user said later).
+4. Repo (in progress): local git repo here → user creates an empty PRIVATE GitHub repo on github.com, Claude adds the
+   remote and pushes (Git Credential Manager sign-in in the browser, by the user). Then set `REPO_RAW_URL`, the user
+   creates a read-only token for graders (Colab secret `GITHUB_TOKEN`), fresh Colab run with only the token,
+   Streamlit Community Cloud deploy (private repo → private app by default; invite graders by email; one private app
+   per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),
+   fill notebook placeholders (`<group name>`, `<names>`, APP_URL, REPO_URL in build_notebook.py).
+5. Remaining presentation polish: more notebook tables via `table()`, a key-results table at the top of the notebook,
+   concentration measure + holdings table + regime table for the prospectus; rewrite or drop `check_universe.py`.
+6. Prospectus (later): 7 pages; needs client, assets, rule, results with interpretation, costs, risks, data, AI box.
+
+## Working preferences
+Concise answers; the user decides strategy; Claude writes code (user declined Learn-by-Doing tasks); institutional
+framing; never search outside the project folder; teammates keep their own AI-use logs (this repo's log is for the
+coding part, done by the user with Claude); the Morningstar licence (paid business plan) allows AI-service access; propose, don't silently change strategy; use cheaper agents
+(Sonnet) for checks when useful; prepare a handoff before compacts.

@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Miners &amp; Treasuries</title>
+<style>
+/* ------------------------------------------------------------------ tokens (mirror REDESIGN.md) */
+:root{
+  --bg:#FBFBF9; --surface:#FFFFFF; --surface-2:#F3F2EE; --border:#E1E0D9; --border-strong:#C3C2B7;
+  --text:#1B1B19; --text-2:#52514E; --muted:#6F6D66; --grid:#ECEBE5; --axis:#C3C2B7;
+  --primary:#1C5CAB; --primary-soft:#E6EFFB;
+  --s-strat:#2A78D6; --s-bench:#3D3C39; --s-gdx:#E34948; --s-gold:#EDA100; --s-peer:#1BAF7A; --s-ctx:#898781;
+  --strat-fill:rgba(42,120,214,.16); --bench-fill:rgba(61,60,57,.06);
+  --pos:#006300; --pos-bg:#E7F3E7; --neg:#B42318; --neg-bg:#FBEAE8; --neu-bg:#EFEEE9;
+  --div-neg:#B35806; --div-pos:#2A78D6;
+  --warn:#8A5A00; --warn-bg:#FDF3DC;
+  --serif:"Source Serif 4","Source Serif Pro",Georgia,"Times New Roman",serif;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --radius:8px;
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1A1A19; --surface-2:#1F1F1D; --border:#2E2E2B; --border-strong:#45453F;
+  --text:#F0EFEC; --text-2:#C3C2B7; --muted:#9C9A92; --grid:#2A2A27; --axis:#45453F;
+  --primary:#5598E7; --primary-soft:#1B2A3D;
+  --s-strat:#3987E5; --s-bench:#C3C2B7; --s-gdx:#E66767; --s-gold:#E09A00; --s-peer:#199E70; --s-ctx:#898781;
+  --strat-fill:rgba(57,135,229,.22); --bench-fill:rgba(195,194,183,.06);
+  --pos:#3FB950; --pos-bg:#16301C; --neg:#F97066; --neg-bg:#3A1A17; --neu-bg:#2A2A27;
+  --div-neg:#D97A2B; --div-pos:#3987E5;
+  --warn:#F0B429; --warn-bg:#3A2E12;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45;
+  font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+
+/* ------------------------------------------------------------------ shell */
+.shell{display:grid;grid-template-columns:288px minmax(0,1fr);min-height:100vh}
+aside{background:var(--surface-2);border-right:1px solid var(--border);padding:20px 18px 32px;position:sticky;top:0;
+  height:100vh;overflow:auto}
+main{padding:28px 40px 40px;max-width:1240px;width:100%;min-width:0}
+.mobilebar{display:none}
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  aside{position:fixed;inset:0 auto 0 0;width:min(320px,88vw);z-index:20;transform:translateX(-105%);transition:transform .2s;
+    box-shadow:0 0 40px rgba(0,0,0,.25)}
+  body.drawer aside{transform:none}
+  main{padding:12px 16px 32px}
+  .mobilebar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10;background:var(--bg);
+    padding:10px 16px;border-bottom:1px solid var(--border)}
+}
+
+/* ------------------------------------------------------------------ sidebar */
+.sb-title{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.sb-name{font-family:var(--serif);font-size:18px;font-weight:600;margin:0 0 14px}
+.sb-group{border-top:1px solid var(--border);padding:12px 0 6px}
+.sb-group>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;font-weight:600;font-size:13px}
+.sb-group>summary::-webkit-details-marker{display:none}
+.sb-group>summary::after{content:"+";color:var(--muted)}
+.sb-group[open]>summary::after{content:"\2212"}
+.field{margin:12px 0}
+.field label{display:block;font-size:12.5px;color:var(--text-2);margin-bottom:6px}
+.slider{position:relative;height:18px}
+.slider .track{position:absolute;top:8px;left:0;right:0;height:3px;border-radius:2px;background:var(--border)}
+.slider .fill{position:absolute;top:8px;left:0;height:3px;border-radius:2px;background:var(--primary)}
+.slider .knob{position:absolute;top:2px;width:14px;height:14px;border-radius:50%;background:var(--primary);margin-left:-7px;
+  box-shadow:0 0 0 3px var(--surface-2)}
+.slider-val{float:right;font-size:12.5px;color:var(--text);font-weight:600}
+.seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{flex:1;border:0;background:none;padding:6px 8px;font:inherit;font-size:12.5px;color:var(--text-2);cursor:pointer;
+  border-right:1px solid var(--border)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.select{border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:7px 10px;font-size:13px;
+  display:flex;justify-content:space-between}
+.select::after{content:"\25BE";color:var(--muted)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);margin:8px 0}
+.toggle i{width:28px;height:16px;border-radius:8px;background:var(--border-strong);position:relative;flex:none}
+.toggle i::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.15s}
+.toggle.on i{background:var(--primary)}
+.toggle.on i::after{left:14px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);
+  border-radius:6px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.sb-note{font-size:12px;color:var(--muted);margin-top:14px}
+
+/* ------------------------------------------------------------------ header */
+.eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.01em}
+.lede{color:var(--text-2);max-width:78ch;margin:0 0 12px;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:3px 10px;color:var(--text-2);background:var(--surface)}
+.chip.status{border-color:transparent;background:var(--pos-bg);color:var(--pos);font-weight:600}
+.chip.sim{border-color:transparent;background:var(--warn-bg);color:var(--warn);font-weight:600}
+.head-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+@media (max-width:600px){h1{font-size:26px}.lede{font-size:14px}}
+
+/* ------------------------------------------------------------------ KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:20px 0 6px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px 11px}
+.kpi .lbl{font-size:12px;color:var(--text-2);display:flex;justify-content:space-between;gap:6px}
+.kpi .val{font-size:26px;font-weight:600;letter-spacing:-.01em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .cmp{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.delta{font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.delta.pos{background:var(--pos-bg);color:var(--pos)}
+.delta.neg{background:var(--neg-bg);color:var(--neg)}
+.delta.neu{background:var(--neu-bg);color:var(--text-2)}
+@media (max-width:560px){.kpi .val{font-size:22px}.kpi{padding:10px 12px}}
+.kpi-note{font-size:12px;color:var(--muted);margin:2px 0 0}
+
+/* ------------------------------------------------------------------ tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin:22px 0 18px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;font:inherit;font-size:14px;color:var(--text-2);padding:10px 12px;cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button.on{color:var(--text);border-bottom-color:var(--primary);font-weight:600}
+.panel{display:none}.panel.on{display:block}
+
+/* ------------------------------------------------------------------ cards, grid */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+@media (max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.card+.card{margin-top:16px}
+.grid2>.card+.card{margin-top:0}
+.card h2{font-size:15px;font-weight:600;margin:0;line-height:1.35}
+.card .sub{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.card h3{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+@media (max-width:560px){.card{padding:14px 12px}}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:14px 0 8px}
+.controls .seg{flex:none}
+.controls .seg button{padding:5px 10px;white-space:nowrap}
+.pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.pills .lbl{font-size:12px;color:var(--muted);margin-right:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;border:1px solid var(--border);border-radius:999px;
+  padding:3px 10px 3px 8px;background:var(--surface);color:var(--text-2);cursor:pointer}
+.pill .sw{width:14px;height:0;border-top:2px solid currentColor;display:inline-block}
+.pill.on{border-color:var(--border-strong);color:var(--text);background:var(--surface-2)}
+.pill:not(.on) .sw{opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-2);margin:4px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{width:16px;height:0;border-top-width:2.5px;border-top-style:solid;display:inline-block}
+.chartwrap{position:relative;margin-top:6px}
+.chartwrap svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;
+  padding:7px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);display:none;min-width:150px;z-index:5}
+.tip b{display:block;font-weight:600;margin-bottom:3px}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.tip i{display:inline-block;width:10px;height:0;border-top:2.5px solid;margin-right:6px;vertical-align:middle}
+.caption{font-size:12px;color:var(--muted);margin:8px 0 0}
+
+/* ------------------------------------------------------------------ facts & tables */
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0;font-size:13px}
+dl.facts dt{color:var(--muted)}
+dl.facts dd{margin:0;color:var(--text)}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:var(--text-2);font-size:12px;text-align:right;padding:6px 6px;border-bottom:1px solid var(--border-strong);white-space:nowrap}
+td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--border);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr.hero td{font-weight:600}
+tr.diff td{color:var(--text-2);border-bottom:0}
+td .key{display:inline-block;width:10px;height:0;border-top:2.5px solid;margin-right:7px;vertical-align:middle}
+.tscroll{overflow-x:auto}
+.pos-t{color:var(--pos)} .neg-t{color:var(--neg)}
+
+/* ------------------------------------------------------------------ footer */
+footer{margin-top:28px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.55}
+.mock-note{position:fixed;right:12px;bottom:12px;z-index:30;font-size:11.5px;background:var(--text);color:var(--bg);
+  padding:6px 10px;border-radius:6px;opacity:.88}
+.placeholder{border:1px dashed var(--border-strong);border-radius:var(--radius);padding:22px;color:var(--text-2);font-size:13.5px}
+.placeholder ul{margin:8px 0 0 18px;padding:0}
+</style>
+</head>
+<body>
+<div class="mobilebar">
+  <button class="btn" onclick="document.body.classList.toggle('drawer')" aria-label="Open strategy design controls">&#9776; Strategy design</button>
+  <span class="chip status" style="margin-left:auto">Fund default</span>
+</div>
+<div class="shell">
+<!-- ============================================================ SIDEBAR -->
+<aside aria-label="Strategy design controls">
+  <p class="sb-title">Strategy design</p>
+  <p class="sb-name">Fund defaults</p>
+  <button class="btn" style="width:100%;justify-content:center">&#8634;&nbsp; Reset to fund defaults</button>
+
+  <details class="sb-group" open><summary>Portfolio</summary>
+    <div class="field"><label>Capital in miners <span class="slider-val">40%</span></label>
+      <div class="slider"><div class="track"></div><div class="fill" style="width:40%"></div><div class="knob" style="left:40%"></div></div></div>
+    <div class="field"><label>Miners held (N) <span class="slider-val">10</span></label>
+      <div class="slider"><div class="track"></div><div class="fill" style="width:41%"></div><div class="knob" style="left:41%"></div></div></div>
+    <div class="field"><label>Weighting</label><div class="seg"><button class="on">Equal</button><button>Market cap</button></div></div>
+  </details>
+  <details class="sb-group" open><summary>Universe</summary>
+    <div class="field"><label>Headquarters</label><div class="seg"><button class="on">Developed</button><button>Incl. emerging</button></div></div>
+    <div class="toggle on"><i></i>Silver-focused miners</div>
+    <div class="toggle on"><i></i>Royalty &amp; streaming companies</div>
+  </details>
+  <details class="sb-group"><summary>Bond sleeve</summary>
+    <div class="field"><label>Treasury ETF</label><div class="select">IEF · 7–10 year</div></div>
+    <div class="toggle"><i></i>Mix two Treasury ETFs</div>
+  </details>
+  <details class="sb-group"><summary>Rebalancing, fees &amp; costs</summary>
+    <div class="field"><label>Rebalancing</label><div class="seg"><button>Monthly</button><button class="on">Quarterly</button><button>Annual</button></div></div>
+    <div class="field"><label>Share class</label><div class="select">Institutional · 0.15%</div></div>
+  </details>
+  <details class="sb-group"><summary>Analysis settings</summary>
+    <div class="field"><label>Benchmark for alpha, beta, IR</label><div class="select">40% GDX / 60% IEF</div></div>
+    <div class="field"><label>Data source</label><div class="select">Morningstar (2000–)</div></div>
+  </details>
+  <p class="sb-note">Changing any setting marks the page &ldquo;Custom design&rdquo;. Defaults reproduce the notebook and prospectus.</p>
+</aside>
+
+<!-- ============================================================ MAIN -->
+<main>
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">Systematic equity &amp; Treasury strategy &middot; Nova SBE 2270 Financial Modeling</div>
+      <h1>Gold Miners &amp; Treasuries</h1>
+    </div>
+    <button class="btn" id="themeBtn" style="flex:none;margin-top:4px" title="Mockup only: preview dark palette">Dark preview</button>
+  </div>
+  <p class="lede">40% in the 10 largest developed-market gold and silver miners, equal weight; 60% in 7–10 year US Treasuries (IEF). Rebalanced quarterly. Benchmark: 40% GDX / 60% IEF.</p>
+  <div class="chips">
+    <span class="chip status">&#10003; Fund default design</span>
+    <span class="chip sim">Simulated past performance</span>
+    <span class="chip">Feb 2000 – Oct 2026 &middot; monthly, USD</span>
+    <span class="chip">Net of 0.15% fee and trading costs</span>
+  </div>
+
+  <!-- KPI strip: strategy value, benchmark value, difference -->
+  <section class="kpis" aria-label="Key figures, strategy versus benchmark">
+    <div class="kpi"><div class="lbl">CAGR</div><div class="val">8.2%</div>
+      <div class="cmp">Bmk 7.3% <span class="delta pos">+0.9 pp</span></div></div>
+    <div class="kpi"><div class="lbl">Volatility</div><div class="val">16.0%</div>
+      <div class="cmp">Bmk 15.9% <span class="delta neu">+0.1 pp</span></div></div>
+    <div class="kpi"><div class="lbl">Sharpe ratio</div><div class="val">0.45</div>
+      <div class="cmp">Bmk 0.40 <span class="delta pos">+0.05</span></div></div>
+    <div class="kpi"><div class="lbl">Alpha, annual</div><div class="val">0.9%</div>
+      <div class="cmp">t-stat 1.69 <span class="delta neu">not sig. at 5%</span></div></div>
+    <div class="kpi"><div class="lbl">Beta</div><div class="val">0.99</div>
+      <div class="cmp">vs benchmark</div></div>
+    <div class="kpi"><div class="lbl">Max drawdown</div><div class="val">&minus;33.7%</div>
+      <div class="cmp">Bmk &minus;37.1% <span class="delta pos">3.4 pp shallower</span></div></div>
+  </section>
+  <p class="kpi-note">Bmk = 40% GDX / 60% IEF, rebalanced monthly. Alpha and beta from OLS of monthly excess returns.</p>
+
+  <!-- Tabs -->
+  <nav class="tabs" role="tablist">
+    <button class="on" data-tab="overview">Overview</button>
+    <button data-tab="returns">Returns</button>
+    <button data-tab="risk">Risk &amp; drawdowns</button>
+    <button data-tab="peers">Benchmarks &amp; peers</button>
+    <button data-tab="portfolio">Portfolio</button>
+    <button data-tab="research">Design research</button>
+    <button data-tab="method">Methodology</button>
+  </nav>
+
+  <!-- ==================== OVERVIEW -->
+  <section class="panel on" id="p-overview">
+    <div class="grid2">
+      <div class="card">
+        <h2 id="g-title">The strategy compounded at 8.2% a year, 0.9 pp ahead of its benchmark</h2>
+        <p class="sub" id="g-sub">Growth of $1, log scale. Feb 2000 – Oct 2026. Net of fees and trading costs.</p>
+        <div class="controls">
+          <div class="seg" id="period" role="group" aria-label="Period">
+            <button data-m="12">1Y</button><button data-m="36">3Y</button><button data-m="60">5Y</button>
+            <button data-m="120">10Y</button><button data-m="0" class="on">Since 2000</button>
+          </div>
+          <div class="toggle on" id="logT" style="margin:0;cursor:pointer"><i></i>Log scale</div>
+        </div>
+        <div class="pills" id="pills"><span class="lbl">Compare with</span></div>
+        <div class="chartwrap" id="g-wrap"><svg id="g-svg" role="img" aria-label="Growth of one dollar, strategy versus benchmark"></svg><div class="tip" id="g-tip"></div></div>
+        <div class="legend" id="g-legend"></div>
+        <p class="caption" id="g-cap"></p>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Fund facts</h3>
+          <dl class="facts">
+            <dt>Holdings</dt><dd>10 miners + 1 Treasury ETF</dd>
+            <dt>Miner sleeve</dt><dd>40%, equal weight, developed-market HQ</dd>
+            <dt>Bond sleeve</dt><dd>60%, IEF (7–10y Treasuries)</dd>
+            <dt>Rebalancing</dt><dd>Quarterly, top 10 by market cap</dd>
+            <dt>All-in fee</dt><dd>0.15% (institutional class)</dd>
+            <dt>Turnover</dt><dd class="num">38% a year</dd>
+            <dt>Benchmark</dt><dd>40% GDX / 60% IEF</dd>
+            <dt>Data</dt><dd>Morningstar Direct, incl. delisted miners</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h3>Trailing returns to 31 Oct 2026</h3>
+          <div class="tscroll"><table>
+            <thead><tr><th>Period</th><th>Strategy</th><th>Bmk</th><th>Diff.</th></tr></thead>
+            <tbody>
+              <tr><td>YTD</td><td>24.6%</td><td>22.1%</td><td class="pos-t">+2.5</td></tr>
+              <tr><td>1 year</td><td>31.2%</td><td>29.0%</td><td class="pos-t">+2.2</td></tr>
+              <tr><td>3 years</td><td>17.4%</td><td>16.8%</td><td class="pos-t">+0.6</td></tr>
+              <tr><td>5 years</td><td>9.1%</td><td>9.6%</td><td class="neg-t">&minus;0.5</td></tr>
+              <tr><td>10 years</td><td>8.8%</td><td>7.9%</td><td class="pos-t">+0.9</td></tr>
+              <tr class="hero"><td>Since Feb 2000</td><td>8.2%</td><td>7.3%</td><td class="pos-t">+0.9</td></tr>
+            </tbody>
+          </table></div>
+          <p class="caption">YTD and 1 year cumulative; longer periods annualised. Diff. in percentage points.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== RISK & DRAWDOWNS -->
+  <section class="panel" id="p-risk">
+    <div class="card">
+      <h2>The deepest fall was &minus;33.7%, in the 2011–15 gold bust, versus &minus;37.1% for the benchmark</h2>
+      <p class="sub">Decline from the previous peak, monthly, Feb 2000 – Oct 2026.</p>
+      <div class="controls"><div class="pills" style="margin:0"><span class="lbl">Compare with</span>
+        <button class="pill on" style="color:var(--s-bench)"><span class="sw"></span><span style="color:var(--text)">40% GDX / 60% IEF</span></button>
+        <button class="pill" style="color:var(--s-gdx)"><span class="sw"></span><span style="color:var(--text-2)">GDX</span></button></div></div>
+      <div class="chartwrap" id="d-wrap"><svg id="d-svg" role="img" aria-label="Drawdown from previous peak"></svg><div class="tip" id="d-tip"></div></div>
+      <div class="legend"><span><i class="sw" style="border-color:var(--s-strat)"></i>Strategy (shaded)</span><span><i class="sw" style="border-color:var(--s-bench)"></i>40% GDX / 60% IEF</span></div>
+    </div>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));margin-top:16px">
+      <div class="card"><h3>Five deepest drawdowns &middot; Strategy</h3><div class="tscroll"><table>
+        <thead><tr><th>Peak</th><th>Trough</th><th>Recovery</th><th>Depth</th><th>To trough, m</th><th>To recover, m</th></tr></thead>
+        <tbody>
+          <tr class="hero"><td>Aug 2011</td><td>Nov 2015</td><td>Jul 2020</td><td>&minus;33.7%</td><td>51</td><td>56</td></tr>
+          <tr><td>Mar 2008</td><td>Oct 2008</td><td>Sep 2009</td><td>&minus;30.9%</td><td>7</td><td>11</td></tr>
+          <tr><td>Aug 2020</td><td>Sep 2022</td><td>Mar 2024</td><td>&minus;16.0%</td><td>25</td><td>18</td></tr>
+          <tr><td>May 2006</td><td>Jun 2006</td><td>Nov 2006</td><td>&minus;11.2%</td><td>1</td><td>5</td></tr>
+          <tr><td>Dec 2003</td><td>Apr 2004</td><td>Nov 2004</td><td>&minus;9.8%</td><td>4</td><td>7</td></tr>
+        </tbody></table></div></div>
+      <div class="card"><h3>Five deepest drawdowns &middot; 40% GDX / 60% IEF</h3><div class="tscroll"><table>
+        <thead><tr><th>Peak</th><th>Trough</th><th>Recovery</th><th>Depth</th><th>To trough, m</th><th>To recover, m</th></tr></thead>
+        <tbody>
+          <tr class="hero"><td>Aug 2011</td><td>Dec 2015</td><td>Aug 2020</td><td>&minus;37.1%</td><td>52</td><td>56</td></tr>
+          <tr><td>Mar 2008</td><td>Oct 2008</td><td>Nov 2009</td><td>&minus;32.4%</td><td>7</td><td>13</td></tr>
+          <tr><td>Aug 2020</td><td>Sep 2022</td><td>Apr 2024</td><td>&minus;18.9%</td><td>25</td><td>19</td></tr>
+          <tr><td>May 2006</td><td>Jun 2006</td><td>Dec 2006</td><td>&minus;12.5%</td><td>1</td><td>6</td></tr>
+          <tr><td>Dec 2003</td><td>May 2004</td><td>Dec 2004</td><td>&minus;10.6%</td><td>5</td><td>7</td></tr>
+        </tbody></table></div></div>
+    </div>
+    <p class="caption">Peak = last high before the fall; trough = lowest month-end; recovery = first month-end back at the peak. &ldquo;Not yet&rdquo; when still below.</p>
+  </section>
+
+  <!-- ==================== other tabs: described, not drawn -->
+  <section class="panel" id="p-returns"><div class="placeholder"><b>Returns</b> (not drawn in this mockup)<ul>
+    <li>Trailing returns table (periods as columns, series as rows; Strategy row bold, &ldquo;Difference&rdquo; row in pp).</li>
+    <li>Calendar-year table, diverging blue/ochre fill capped at &plusmn;40%, Strategy column first.</li>
+    <li>&ldquo;Strategy minus benchmark, by year&rdquo; bars: blue above zero, ochre below, value labels on the 5 largest only.</li></ul></div></section>
+  <section class="panel" id="p-peers"><div class="placeholder"><b>Benchmarks &amp; peers</b><ul>
+    <li>Full measures table, series as rows, grouped column headers (Return · Risk · Relative to benchmark).</li>
+    <li>Risk/return scatter: fixed series colours, direct labels, no legend; axis selectors in an expander.</li></ul></div></section>
+  <section class="panel" id="p-portfolio"><div class="placeholder"><b>Portfolio</b><ul>
+    <li>Current holdings table with in-cell weight bars; turnover and cost tiles.</li>
+    <li>Membership timeline: single-hue (strategy blue) cells on a quiet grey track.</li></ul></div></section>
+  <section class="panel" id="p-research"><div class="placeholder"><b>Design research</b>: a banner says &ldquo;Research, not results&rdquo;; sequential blue heat map with the current design outlined; ranking table.</div></section>
+  <section class="panel" id="p-method"><div class="placeholder"><b>Methodology</b>: data sources, stand-ins, definitions (moved here from the Compare expander), limitations.</div></section>
+
+  <footer>
+    <b>Simulated past performance.</b> Results come from a backtest of a systematic rule on historical data, net of an assumed 0.15% all-in fee and trading costs; they are not the record of a real fund and are not a guide to future returns. Benchmarks are investable ETFs (with stand-ins before launch) and peer returns are net of their own fees. Data: Morningstar Direct (licensed, not redistributed), Yahoo Finance, SEC EDGAR.
+    Nova SBE &middot; 2270 Financial Modeling &middot; Group project. Educational material, not investment advice.
+  </footer>
+</main>
+</div>
+<div class="mock-note">Mockup &middot; illustrative placeholder data</div>
+
+<script>
+/* ---------------------------------------------------------------- placeholder data (deterministic) */
+const N = 321;                                   // Feb 2000 .. Oct 2026
+const T = i => 2000 + (i + 1) / 12;              // decimal year of month-end i
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const lab = i => { const m = (i + 1) % 12, y = 2000 + Math.floor((i + 1) / 12); return MON[m] + " " + y; };
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());}
+const R = rng(7), common = Array.from({length:N}, () => gauss(R));
+function build(anchors, sd, seed, beta){
+  const r = rng(seed); let n = 0; const raw = [];
+  for (let i = 0; i < N; i++){
+    const t = T(i); let k = 0; while (k < anchors.length - 2 && anchors[k+1][0] < t) k++;
+    const [t0,v0] = anchors[k], [t1,v1] = anchors[k+1];
+    const w = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+    const base = Math.log(v0) * (1 - w) + Math.log(v1) * w;
+    n = 0.82 * n + sd * (beta * common[i] + (1 - beta) * gauss(r));
+    raw.push([base, n]);
+  }
+  const n0 = raw[0][1], nL = raw[N-1][1];
+  return raw.map(([b, x], i) => Math.exp(b + (x - n0) - (nL - n0) * i / (N - 1)));
+}
+const A = {
+  strat:[[2000.08,1],[2001.8,1.05],[2003,1.55],[2006.4,2.5],[2008.2,3.4],[2008.8,2.35],[2011.65,4.6],[2013.5,3.4],[2015.9,3.05],[2016.6,4.0],[2018.7,3.6],[2020.6,5.0],[2022.7,4.2],[2024,4.8],[2025.5,6.6],[2026.84,8.2]],
+  bench:[[2000.08,1],[2001.8,1.03],[2003,1.45],[2006.4,2.2],[2008.2,2.95],[2008.8,2.0],[2011.65,3.95],[2013.5,2.9],[2015.9,2.48],[2016.6,3.3],[2018.7,2.95],[2020.6,4.1],[2022.7,3.4],[2024,3.9],[2025.5,5.3],[2026.84,6.56]],
+  gdx:[[2000.08,1],[2001.8,1.2],[2003,2.3],[2006.4,3.0],[2008.2,3.7],[2008.8,1.7],[2011.65,4.3],[2013.5,2.0],[2015.9,1.15],[2016.6,2.2],[2018.7,1.7],[2020.6,3.1],[2022.7,2.0],[2024,2.4],[2025.5,4.6],[2026.84,6.2]],
+  gold:[[2000.08,1],[2001.8,1.0],[2003,1.3],[2006.4,2.2],[2008.2,3.4],[2008.8,2.7],[2011.65,6.4],[2013.5,4.6],[2015.9,3.9],[2016.6,4.7],[2018.7,4.3],[2020.6,7.0],[2022.7,6.0],[2024,7.3],[2025.5,11.5],[2026.84,14.2]],
+  peer:[[2000.08,1],[2001.8,1.15],[2003,2.0],[2006.4,2.9],[2008.2,3.6],[2008.8,2.0],[2011.65,4.9],[2013.5,2.6],[2015.9,1.8],[2016.6,2.9],[2018.7,2.4],[2020.6,4.0],[2022.7,2.9],[2024,3.3],[2025.5,5.6],[2026.84,7.4]],
+  acwi6040:[[2000.08,1],[2002.75,0.76],[2007.8,1.32],[2009.15,0.93],[2014,1.7],[2018.9,2.1],[2020.2,2.0],[2021.9,3.0],[2022.75,2.45],[2026.84,3.55]],
+  acwi4060:[[2000.08,1],[2002.75,0.88],[2007.8,1.38],[2009.15,1.1],[2014,1.75],[2018.9,2.05],[2021.9,2.7],[2022.75,2.25],[2026.84,3.0]],
+  ief:[[2000.08,1],[2003.4,1.35],[2008.9,1.75],[2012.6,2.25],[2016.5,2.4],[2020.6,2.75],[2023.8,2.15],[2026.84,2.45]],
+};
+const S = {
+  strat:{name:"Strategy", short:"Strategy", v:build(A.strat,.022,11,.9), c:"--s-strat", w:2.5, dash:""},
+  bench:{name:"40% GDX / 60% IEF", short:"Benchmark", v:build(A.bench,.020,12,.95), c:"--s-bench", w:2, dash:""},
+  gdx:{name:"GDX (VanEck Gold Miners)", short:"GDX", v:build(A.gdx,.05,13,.85), c:"--s-gdx", w:1.5, dash:""},
+  gold:{name:"Gold (GLD, LBMA proxy)", short:"Gold", v:build(A.gold,.03,14,.5), c:"--s-gold", w:1.5, dash:""},
+  peer:{name:"Konwave Gold Equity (peer)", short:"Konwave", v:build(A.peer,.05,15,.8), c:"--s-peer", w:1.5, dash:"7 3 2 3"},
+  acwi6040:{name:"60/40 ACWI/AGG", short:"60/40", v:build(A.acwi6040,.015,16,.2), c:"--s-ctx", w:1.25, dash:"6 4"},
+  acwi4060:{name:"40/60 ACWI/AGG", short:"40/60", v:build(A.acwi4060,.012,17,.2), c:"--s-ctx", w:1.25, dash:"1.5 3"},
+  ief:{name:"100% IEF", short:"IEF", v:build(A.ief,.012,18,.1), c:"--s-ctx", w:1.25, dash:"10 4"},
+};
+const ON = new Set(["strat","bench"]);
+const OPTIONAL = ["gdx","gold","peer","acwi6040","acwi4060","ief"];
+let months = 0, logScale = true;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------------------------------------------------------------- helpers */
+const fmtPct = (x, d=1) => (x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(d) + "%";
+function niceLin(lo, hi, n){
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1,2,2.5,5,10].map(s => s * mag).find(s => span / s <= n) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6)); return out;
+}
+function logTicks(lo, hi){
+  const ratio = hi / lo;                           // doubling ticks for long spans, finer for short
+  const sets = ratio > 5 ? [0.125,0.25,0.5,1,2,4,8,16,32] : ratio > 1.8 ? [0.5,0.75,1,1.5,2,3,4,6,8]
+             : null;
+  if (!sets) return niceLin(lo, hi, 4);
+  const t = sets.filter(v => v >= lo / 1.15 && v <= hi * 1.15);
+  return t.length > 6 ? t.filter((_, i) => i % 2 === 0) : t;
+}
+function xTicks(i0, i1){
+  const span = (i1 - i0) / 12, out = [];
+  for (let i = i0; i <= i1; i++){
+    const m = (i + 1) % 12, y = 2000 + Math.floor((i + 1) / 12);
+    if (span > 12 && m === 0 && y % 5 === 0) out.push([i, String(y)]);
+    else if (span > 4 && span <= 12 && m === 0 && (span < 7 || y % 2 === 0)) out.push([i, String(y)]);
+    else if (span <= 4 && span > 1.5 && (m === 0 || m === 6)) out.push([i, MON[m] + " " + String(y).slice(2)]);
+    else if (span <= 1.5 && m % 3 === 0) out.push([i, MON[m] + " " + String(y).slice(2)]);
+  }
+  return out;
+}
+function spread(items, minGap, lo, hi){            // push direct labels apart vertically
+  items.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < items.length; k++) if (items[k].y - items[k-1].y < minGap) items[k].y = items[k-1].y + minGap;
+  const over = items.length ? items[items.length-1].y - hi : 0;
+  if (over > 0) for (let k = items.length - 1; k >= 0; k--){ items[k].y -= over; if (k && items[k].y - items[k-1].y >= minGap) break; }
+  return items;
+}
+
+/* ---------------------------------------------------------------- generic line chart */
+function lineChart({svg, wrap, tip, keys, data, i0, i1, yFmt, yTicks, yScale, area, height}){
+  const W = wrap.clientWidth, H = height, narrow = W < 520;
+  const m = {l: narrow ? 40 : 48, r: narrow ? 66 : 92, t: 10, b: 26};
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const vals = keys.flatMap(k => data[k].slice(i0, i1 + 1));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const ticks = yTicks(lo, hi); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length-1]);
+  const f = yScale === "log" ? Math.log : (v => v);
+  const y = v => m.t + ih - (f(v) - f(lo)) / (f(hi) - f(lo)) * ih;
+  const x = i => m.l + (i - i0) / Math.max(1, i1 - i0) * iw;
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+  for (const t of ticks){ s += `<line x1="${m.l}" x2="${m.l+iw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)" stroke-width="1"/>`
+    + `<text x="${m.l-8}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${yFmt(t)}</text>`; }
+  s += `<line x1="${m.l}" x2="${m.l+iw}" y1="${m.t+ih}" y2="${m.t+ih}" stroke="var(--axis)"/>`;
+  for (const [i, l] of xTicks(i0, i1)){ s += `<line x1="${x(i)}" x2="${x(i)}" y1="${m.t+ih}" y2="${m.t+ih+4}" stroke="var(--axis)"/>`
+    + `<text x="${x(i)}" y="${m.t+ih+17}" text-anchor="middle" font-size="11" fill="var(--muted)">${l}</text>`; }
+  const order = [...keys].reverse();                // hero series drawn last, on top
+  for (const k of order){
+    const d = data[k].slice(i0, i1 + 1).map((v, j) => `${j ? "L" : "M"}${x(i0 + j).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    if (area && area[k]) s += `<path d="${d}L${x(i1)},${y(area.base)}L${x(i0)},${y(area.base)}Z" fill="var(${area[k]})" stroke="none"/>`;
+    s += `<path d="${d}" fill="none" stroke="var(${S[k].c})" stroke-width="${S[k].w}" stroke-dasharray="${S[k].dash}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  const labs = spread(keys.map(k => ({k, y: y(data[k][i1]) + 4})), 14, m.t, m.t + ih);
+  for (const L of labs){ const k = L.k;
+    s += `<circle cx="${x(i1)}" cy="${y(data[k][i1])}" r="${k==="strat"?3.5:2.5}" fill="var(${S[k].c})" stroke="var(--surface)" stroke-width="1.5"/>`
+      + `<text x="${x(i1)+8}" y="${L.y}" font-size="11.5" fill="var(--text)" font-weight="${k==="strat"?600:400}">${S[k].short}</text>`; }
+  s += `<g id="hover" style="display:none"><line y1="${m.t}" y2="${m.t+ih}" stroke="var(--border-strong)" stroke-dasharray="2 2"/>${keys.map(k=>`<circle r="3.5" fill="var(${S[k].c})" stroke="var(--surface)" stroke-width="1.5" data-k="${k}"/>`).join("")}</g>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.innerHTML = s;
+  const g = svg.querySelector("#hover");
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left;
+    if (px < m.l || px > m.l + iw){ g.style.display = "none"; tip.style.display = "none"; return; }
+    const i = Math.round(i0 + (px - m.l) / iw * (i1 - i0));
+    g.style.display = ""; g.querySelector("line").setAttribute("x1", x(i)); g.querySelector("line").setAttribute("x2", x(i));
+    g.querySelectorAll("circle").forEach(c => { c.setAttribute("cx", x(i)); c.setAttribute("cy", y(data[c.dataset.k][i])); });
+    const rows = keys.map(k => [k, data[k][i]]).sort((a, b) => b[1] - a[1]);
+    tip.innerHTML = `<b>${lab(i)}</b>` + rows.map(([k, v]) => `<div><span><i style="border-color:var(${S[k].c})"></i>${S[k].short}</span><span class="num">${yFmt(v, true)}</span></div>`).join("");
+    tip.style.display = "block";
+    const tx = x(i) + 14 + 170 > W ? x(i) - 14 - tip.offsetWidth : x(i) + 14;
+    tip.style.left = tx + "px"; tip.style.top = (m.t + 6) + "px";
+  };
+  svg.onmouseleave = () => { g.style.display = "none"; tip.style.display = "none"; };
+}
+
+/* ---------------------------------------------------------------- growth chart */
+function drawGrowth(){
+  const i1 = N - 1, i0 = months ? N - 1 - months : 0;     // rebase: value at i0 = 1
+  const keys = ["strat","bench", ...OPTIONAL.filter(k => ON.has(k))];
+  const data = {}; for (const k of keys){ const b = S[k].v[i0]; data[k] = S[k].v.map(v => v / b); }
+  lineChart({svg:g("g-svg"), wrap:g("g-wrap"), tip:g("g-tip"), keys, data, i0, i1, height: innerWidth < 560 ? 280 : 360,
+    yScale: logScale ? "log" : "lin", yTicks: logScale ? logTicks : (lo, hi) => niceLin(lo, hi, 5),
+    yFmt: (v, tipMode) => tipMode ? "$" + v.toFixed(2) : "$" + (v >= 10 || Number.isInteger(v) ? v.toFixed(0) : v < 1 ? v.toFixed(2) : v.toFixed(v * 4 % 1 ? 2 : 1).replace(/\.0$/, ""))});
+  const yrs = (i1 - i0) / 12, ann = k => Math.pow(data[k][i1], 1 / yrs) - 1;
+  const from = lab(i0), d = (ann("strat") - ann("bench")) * 100;
+  g("g-title").textContent = `The strategy compounded at ${fmtPct(ann("strat"))} a year, ${Math.abs(d).toFixed(1)} pp ${d >= 0 ? "ahead of" : "behind"} its benchmark`;
+  g("g-sub").textContent = `Growth of $1, ${logScale ? "log" : "linear"} scale. ${from} – Oct 2026. Net of fees and trading costs.`;
+  g("g-cap").textContent = (yrs >= 1 ? "Annualised, " : "Cumulative, ") + `${from} – Oct 2026: ` + keys.map(k => `${S[k].short} ${fmtPct(yrs >= 1 ? ann(k) : data[k][i1] - 1)}`).join(" · ");
+  g("g-legend").innerHTML = keys.map(k => `<span><i class="sw" style="border-color:var(${S[k].c});border-top-style:${S[k].dash ? (S[k].dash.startsWith("1.5") ? "dotted" : "dashed") : "solid"}"></i>${S[k].name}</span>`).join("");
+}
+/* ---------------------------------------------------------------- drawdown chart */
+function drawDD(){
+  if (!g("d-wrap").clientWidth) return;
+  const dd = k => { let pk = 0; return S[k].v.map(v => (pk = Math.max(pk, v), v / pk - 1)); };
+  const data = {strat: dd("strat"), bench: dd("bench")};
+  lineChart({svg:g("d-svg"), wrap:g("d-wrap"), tip:g("d-tip"), keys:["strat","bench"], data, i0:0, i1:N-1,
+    height: innerWidth < 560 ? 220 : 280, yScale:"lin", yTicks:(lo) => niceLin(Math.min(lo, -0.4), 0, 4),
+    yFmt: v => v === 0 ? "0%" : fmtPct(v, 0), area:{strat:"--strat-fill", base:0}});
+}
+const g = id => document.getElementById(id);
+
+/* ---------------------------------------------------------------- controls */
+const pills = g("pills");
+for (const k of OPTIONAL){
+  const b = document.createElement("button"); b.className = "pill"; b.style.color = `var(${S[k].c})`;
+  b.innerHTML = `<span class="sw" style="border-top-style:${S[k].dash ? (S[k].dash.startsWith("1.5") ? "dotted" : "dashed") : "solid"}"></span><span style="color:var(--text-2)">${S[k].short === "Konwave" ? "Konwave peer" : S[k].short === "60/40" ? "60/40 ACWI/AGG" : S[k].short === "40/60" ? "40/60 ACWI/AGG" : S[k].short === "IEF" ? "100% IEF" : S[k].short}</span>`;
+  b.onclick = () => { ON.has(k) ? ON.delete(k) : ON.add(k); b.classList.toggle("on"); b.lastChild.style.color = ON.has(k) ? "var(--text)" : "var(--text-2)"; drawGrowth(); };
+  pills.appendChild(b);
+}
+g("period").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  g("period").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); months = +b.dataset.m; drawGrowth(); };
+g("logT").onclick = () => { logScale = !logScale; g("logT").classList.toggle("on", logScale); drawGrowth(); };
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
+  if (b.dataset.tab === "risk") drawDD(); };
+g("themeBtn").onclick = () => { const d = document.documentElement, dark = d.dataset.theme !== "dark";
+  d.dataset.theme = dark ? "dark" : "light"; g("themeBtn").textContent = dark ? "Light preview" : "Dark preview"; drawGrowth(); drawDD(); };
+document.querySelectorAll(".seg:not(#period)").forEach(sg => sg.onclick = e => { const b = e.target.closest("button"); if (b) sg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawGrowth(); if (g("p-risk").classList.contains("on")) drawDD(); }, 120); });
+drawGrowth();
+</script>
+</body>
+</html>

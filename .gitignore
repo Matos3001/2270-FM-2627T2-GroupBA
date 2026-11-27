@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.claude/
+# secrets (tokens live in Colab / Streamlit Cloud secrets, never in the repo)
+.streamlit/secrets.toml
+.env
+# Morningstar data is licensed for a small group: the repository must stay PRIVATE (TA access via a
+# temporary read-only token). Only the CSV of the current export is committed (made from the .xlsx by
+# morningstar/convert_export.py); the .xlsx files themselves stay local.
+morningstar/*.xlsx

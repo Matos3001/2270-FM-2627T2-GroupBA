@@ -1,0 +1,7 @@
+# For tests, building the notebook and converting a Morningstar .xlsx export to .csv.
+-r requirements.txt
+pytest
+nbformat
+nbconvert
+ipykernel
+openpyxl
