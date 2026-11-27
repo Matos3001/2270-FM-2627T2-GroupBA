@@ -377,12 +377,9 @@ with st.sidebar:
 # ---------------------------------------------------------------- compute
 res = run(source, miner_pct / 100, n, bond, freq, weighting, include_royalty, include_silver, markets,
           c_us, c_intl, c_etf, fee_pct / 100)
-strat = res["returns"]
-bench = core.benchmarks(data, strat.index, freq=freq)   # mixes rebalanced like the strategy
-rf = data["rf"].reindex(strat.index)
-series = pd.concat([strat, bench], axis=1)
-perf_all = core.performance_table(series, bench[bench_choice], rf, extended=True)
-to_year = res["turnover"].iloc[1:].sum() / (len(strat) / 12)
+strat_full = res["returns"]                        # the fund runs over the whole sample
+months_all = strat_full.index
+series_full = pd.concat([strat_full, core.benchmarks(data, months_all, freq=freq)], axis=1)  # mixes rebalanced like the strategy
 
 # ---------------------------------------------------------------- masthead and key results
 st.html('<div class="eyebrow">Systematic equity &amp; Treasury strategy · Nova SBE 2270 Financial Modeling</div>')
@@ -392,10 +389,47 @@ st.markdown(f"{miner_pct}% in the {n} largest gold{' and silver' if include_silv
             f"({'developed-market HQ' if markets == 'developed' else 'incl. emerging-market HQs'}, "
             f"{'equal' if weighting == 'equal' else 'market-cap'} weight) and {100 - miner_pct}% in {bond_txt}, "
             f"rebalanced { {'M': 'monthly', 'Q': 'quarterly', 'A': 'annually'}[freq]}.")
+
+# Period shown on the whole page (except the parameter study): the fund still runs from the start of
+# the data; every number below is measured on the months of the chosen window, like a factsheet's
+# "5-year performance". Ending month: any month-end with at least a year of data before it.
+PERIOD_MONTHS = {"1Y": 12, "3Y": 36, "5Y": 60, "10Y": 120, "15Y": 180, "20Y": 240}
+since = f"Since {months_all[0]:%Y}"
+end_opts = list(months_all[11:][::-1])               # newest first
+if st.session_state.get("end_month") not in end_opts:  # e.g. after switching the data source
+    st.session_state.pop("end_month", None)
+with st.container(horizontal=True, vertical_alignment="bottom", gap="small", key="period_bar"):
+    p_slot, e_slot = st.container(width="content"), st.container(width="content")   # shown: period, ending
+    with e_slot:                                     # created first: the periods on offer depend on it
+        end = st.selectbox("Ending", end_opts, key="end_month", format_func=lambda d: f"{d:%b %Y}", width=150)
+    n_avail = months_all.get_loc(end) + 1
+    period_opts = [p for p, m in PERIOD_MONTHS.items() if m <= n_avail] + [since]
+    if st.session_state.get("period") not in period_opts:
+        st.session_state.pop("period", None)
+    with p_slot:
+        period = st.segmented_control("Period", period_opts, default=since, key="period", required=True)
+n_win = PERIOD_MONTHS.get(period, n_avail)
+win = months_all[n_avail - n_win:n_avail]           # the window's return months
+start, end = win[0], win[-1]
+
+series = series_full.loc[start:end]
+series = series.loc[:, series.notna().sum() >= 12]   # a series with under a year of data in the window is left out
+strat = series["Strategy"]
+bench_names = [c for c in series.columns if c != "Strategy"]
+if bench_choice not in bench_names:                  # e.g. the peer fund before it launched
+    st.caption(f"{bench_choice} has no data in this window: the {core.PRIMARY_BENCH} benchmark is used instead.")
+    bench_choice = core.PRIMARY_BENCH
+rf = data["rf"].reindex(series.index)
+perf_all = core.performance_table(series, series[bench_choice], rf, extended=True)
+traded = res["turnover"].loc[start:end]
+if start == months_all[0]:
+    traded = traded.iloc[1:]                         # the first month's initial purchase is not turnover
+to_year = traded.sum() / (len(win) / 12)
+
 chips = ['<span class="chip status">✓ Fund default design</span>' if is_default
          else '<span class="chip custom">Custom design · reset in the sidebar</span>',
          '<span class="chip sim">Simulated past performance</span>',
-         f'<span class="chip">{strat.index[0]:%b %Y} – {strat.index[-1]:%b %Y} · monthly, USD</span>',
+         f'<span class="chip">{start:%b %Y} – {end:%b %Y} · monthly, USD</span>',
          f'<span class="chip">Net of {fee_pct:.2f}% fee and trading costs</span>']
 st.html(f'<div class="chips">{"".join(chips)}</div>')
 
@@ -431,20 +465,14 @@ with tab_over:
     left, right = st.columns([1.9, 1], gap="medium")
     with left, st.container(border=True, key="card_growth"):
         title_slot = st.empty()                   # filled below: the headline depends on the controls
-        periods = {"1Y": 12, "3Y": 36, "5Y": 60, "10Y": 120, f"Since {strat.index[0]:%Y}": len(strat)}
-        if st.session_state.get("period") not in periods:      # e.g. "Since 2010" after a data-source switch
-            st.session_state.pop("period", None)
-        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-            period = st.segmented_control("Period", list(periods), default=list(periods)[-1], key="period",
-                                          required=True, label_visibility="collapsed")
-            log = st.toggle("Log scale", value=True, key="log")
         options = [x for x in bench_names if x != bench_choice]
         st.session_state["compare"] = [x for x in st.session_state["compare"] if x in options]
         compare = st.pills("Compare with", options, selection_mode="multi", key="compare",
                            format_func=lambda x: style(x)["short"])
         swatch_css("compare", options)
+        log = st.toggle("Log scale", value=True, key="log")
         visible = ["Strategy", bench_choice] + [x for x in compare if x != bench_choice]
-        window = series[visible].iloc[-min(periods[period], len(strat)):]
+        window = series[visible]
         wealth = core.cumulative(window)
         ann = (1 + window).prod() ** (12 / window.notna().sum()) - 1   # each series over its own months
         fig = go.Figure()
@@ -486,24 +514,24 @@ with tab_over:
         with st.container(border=True, key="card_facts"):
             st.html(f'<div class="clabel" style="margin-bottom:10px">Fund facts</div><dl class="facts">{rows}</dl>')
         with st.container(border=True, key="card_trailing"):
-            tr = core.trailing_returns(series[["Strategy", bench_choice]], strat.index[-1]).T
+            # trailing periods count back from the ending month, over the whole history up to it
+            tr = core.trailing_returns(series_full.loc[:end, ["Strategy", bench_choice]], end).T
             tr.columns = ["Strategy", "Bmk"]
             tr["Diff."] = (tr["Strategy"] - tr["Bmk"]) * 100
-            tr = tr.rename(index={"ITD": f"Since {strat.index[0]:%b %Y}"})
+            tr = tr.rename(index={"ITD": f"Since {months_all[0]:%b %Y}"})
             tr.index.name = None
             html_table(tr.style.format({"Strategy": "{:.1%}", "Bmk": "{:.1%}", "Diff.": "{:+.1f}"}, na_rep="–")
                        .map(lambda v: f"color:var(--{'pos' if v > 0 else 'neg'})" if pd.notna(v) and v != 0 else "",
                             subset=["Diff."])
                        .apply(lambda r: ["font-weight:600" if r.name == tr.index[-1] else ""] * len(r), axis=1)
                        .apply_index(lambda s: ["font-weight:600" if v == tr.index[-1] else "" for v in s]),
-                       label=f"Trailing returns to {strat.index[-1]:%d %b %Y}")
+                       label=f"Trailing returns to {end:%d %b %Y}")
             st.caption("YTD and 1Y cumulative; longer periods annualized. Diff. in percentage points.")
 
 # ---------------------------------------------------------------- returns
 with tab_ret:
-    asof = strat.index[-1]
-    card_title(f"Trailing returns to {asof:%d %b %Y}")
-    tr_all = core.trailing_returns(series[visible], asof)
+    card_title(f"Trailing returns to {end:%d %b %Y}")
+    tr_all = core.trailing_returns(series_full.loc[:end, visible], end)   # counted back from the ending month
     tr_all.loc["Strategy − benchmark (pt)"] = (tr_all.loc["Strategy"] - tr_all.loc[bench_choice]) * 100
     tr_all.index = [style(i)["short"] if i in core.SERIES else i for i in tr_all.index]
     fmt_rows = {i: "{:.1%}" for i in tr_all.index[:-1]}
@@ -534,10 +562,12 @@ with tab_ret:
     fig = go.Figure(go.Bar(x=excess.index, y=excess, hovertemplate="%{x}: %{y:+.1%}<extra></extra>",
                            marker_color=[style("Strategy")["color"] if v >= 0 else core.DIVERGING[0]
                                          for v in excess]))
+    part = [y for y, partial in ((excess.index[0], start.month != 1), (excess.index[-1], end.month != 12)) if partial]
+    part_txt = ("; " + " and ".join(dict.fromkeys(part)) + (" are part-years" if len(set(part)) > 1
+                                                            else " is a part-year")) if part else ""
     fig.update_layout(title=dict(text=f"The strategy beat its benchmark in {ahead} of {len(excess)} calendar years",
                                  subtitle=dict(text=f"Strategy minus {bench_choice}, calendar-year return "
-                                                    f"(blue = ahead, ochre = behind; {excess.index[0]} and "
-                                                    f"{excess.index[-1]} are part-years)")),
+                                                    f"(blue = ahead, ochre = behind{part_txt})")),
                       yaxis_tickformat=".0%", hovermode="closest", showlegend=False)
     show(fig, height=340)
 
@@ -568,9 +598,9 @@ with tab_risk:
     when = ""
     if len(ep_s):
         worst = ep_s.iloc[0]
-        end = worst["Recovery"] if pd.notna(worst["Recovery"]) else dd.index[-1]
-        when = f" ({worst['Peak']:%b %Y} – {end:%b %Y})"
-        fig.add_vrect(x0=worst["Peak"], x1=end, fillcolor=C["text"], opacity=0.05, line_width=0)
+        rec = worst["Recovery"] if pd.notna(worst["Recovery"]) else dd.index[-1]
+        when = f" ({worst['Peak']:%b %Y} – {rec:%b %Y})"
+        fig.add_vrect(x0=worst["Peak"], x1=rec, fillcolor=C["text"], opacity=0.05, line_width=0)
     dd_title.html(title_html(f"The deepest fall was {fmt_pct(dd['Strategy'].min())}{when}, against "
                              f"{fmt_pct(dd[dd_bench].min())} for {style(dd_bench)['short']}",
                              f"Decline from the previous peak, monthly, {dd.index[0]:%b %Y} – {dd.index[-1]:%b %Y}. "
@@ -634,8 +664,11 @@ with tab_cmp:
 
 # ---------------------------------------------------------------- portfolio
 with tab_port:
-    last = max(res["holdings"])
-    held = res["holdings"][last]
+    # rebalances whose holdings earn returns inside the window: decided from the month-end before its
+    # first month up to (not including) its ending month
+    win_holdings = {d: h for d, h in res["holdings"].items() if start - pd.offsets.MonthEnd(1) <= d < end}
+    last = max(win_holdings)
+    held = win_holdings[last]
     w_after = res["weights"].loc[res["weights"].index > last].iloc[0]
     left, right = st.columns([3, 2], gap="medium")
     with left:
@@ -650,13 +683,13 @@ with tab_port:
                                                       format="percent")})
     with right:
         card_title("Turnover and costs")
-        yrs = len(strat) / 12
+        yrs = len(win) / 12
         st.metric("Turnover per year", f"{to_year:.0%} of capital", border=True)
-        st.metric("Trading cost per year", f"{res['cost'].sum() / yrs:.3%}", border=True)
+        st.metric("Trading cost per year", f"{res['cost'].loc[start:end].sum() / yrs:.3%}", border=True)
         st.caption("Turnover = buys + sells at each rebalance (all assets incl. the bond ETF), after weights drift "
                    "with returns. One-way turnover is about half.")
     card_title("Miners held over time")
-    hm = pd.DataFrame({t: pd.Series(1, index=h) for t, h in res["holdings"].items()}).T.fillna(0)
+    hm = pd.DataFrame({t: pd.Series(1, index=h) for t, h in win_holdings.items()}).T.fillna(0)
     first_in = hm.apply(lambda c: c[c > 0].index.min())
     hm = hm[first_in.sort_values().index]           # in order of first entry, so the history reads down
     names = [uni.loc[t, "name"] for t in hm.columns]
@@ -665,10 +698,10 @@ with tab_port:
                                # grey track reads on both light and dark pages
                                colorscale=[[0, "rgba(137,135,129,0.16)"], [1, style("Strategy")["color"]]],
                                hovertemplate="%{y} · %{x|%b %Y}<extra></extra>"))
-    fig.update_layout(title=dict(text=f"{hm.shape[1]} miners were held at some point",
+    fig.update_layout(title=dict(text=f"{hm.shape[1]} miners were held at some point, {start:%b %Y} – {end:%b %Y}",
                                  subtitle=dict(text="Holdings after each rebalance, in order of first entry")),
                       hovermode="closest", margin=dict(t=70))
-    fig.update_xaxes(showgrid=False, dtick="M60", tickformat="%Y")
+    fig.update_xaxes(showgrid=False, **(dict(dtick="M60", tickformat="%Y") if len(win) > 120 else {}))
     fig.update_yaxes(showgrid=False, autorange="reversed", tickfont=dict(size=10))
     show(fig, height=18 * hm.shape[1] + 120)
 
@@ -695,21 +728,22 @@ def study(source, bond, freq, c_us, c_intl, c_etf, fee):
 
 
 y_in0, y_split = pd.Timestamp(core.STUDY_IN_START).year, pd.Timestamp(core.STUDY_SPLIT).year
-has_pre = strat.index[0].year < y_in0                 # Morningstar data reach back before 2010; Yahoo does not
-STUDY_PERIODS = {f"Full {strat.index[0]:%Y}–{strat.index[-1]:%Y}": "full",
+has_pre = months_all[0].year < y_in0                 # Morningstar data reach back before 2010; Yahoo does not
+STUDY_PERIODS = {f"Full {months_all[0]:%Y}–{months_all[-1]:%Y}": "full",
                  f"In-sample {y_in0}–{y_split}": "in",
-                 f"Out-of-sample {y_split + 1}–{strat.index[-1]:%Y}": "out",
-                 **({f"Out-of-sample {strat.index[0]:%Y}–{y_in0 - 1}": "pre"} if has_pre else {})}
-P_SHORT = {"in": f"{y_in0 % 100:02d}–{y_split % 100:02d}", "out": f"{(y_split + 1) % 100:02d}–{strat.index[-1]:%y}",
-           "pre": f"{strat.index[0]:%y}–{(y_in0 - 1) % 100:02d}", "full": "full"}
+                 f"Out-of-sample {y_split + 1}–{months_all[-1]:%Y}": "out",
+                 **({f"Out-of-sample {months_all[0]:%Y}–{y_in0 - 1}": "pre"} if has_pre else {})}
+P_SHORT = {"in": f"{y_in0 % 100:02d}–{y_split % 100:02d}", "out": f"{(y_split + 1) % 100:02d}–{months_all[-1]:%y}",
+           "pre": f"{months_all[0]:%y}–{(y_in0 - 1) % 100:02d}", "full": "full"}
 
 with tab_study:
     with st.container(border=True):
         st.markdown(f"**Research, not results.** 720 design variants (miner share, N, weighting, markets, silver, "
                     f"royalty), ranked in-sample on {y_in0}–{y_split} and checked out-of-sample on "
-                    f"{y_split + 1}–{strat.index[-1]:%Y}"
-                    + (f" and on {strat.index[0]:%Y}–{y_in0 - 1}" if has_pre else "")
-                    + ". The bond, rebalancing, cost and fee settings come from the sidebar. Choosing the best of "
+                    f"{y_split + 1}–{months_all[-1]:%Y}"
+                    + (f" and on {months_all[0]:%Y}–{y_in0 - 1}" if has_pre else "")
+                    + ". The bond, rebalancing, cost and fee settings come from the sidebar; the Period and Ending "
+                    "controls at the top do not apply here (the study's periods are fixed). Choosing the best of "
                     "many backtests overstates what to expect.")
     # The study runs 720 backtests (~20-40 s), so it only starts when asked: it would otherwise slow
     # down every visit and every sidebar change. Once run, it stays on for the session.
@@ -799,8 +833,8 @@ with tab_study:
                      .apply(lambda r: ["font-weight:600;background-color:rgba(42,120,214,.14)"
                                        if hl[rank_tbl.index.get_loc(r.name)] else ""] * len(r), axis=1),
                      width="stretch", hide_index=True)
-        st.caption(f"In-sample (ranking) = {y_in0}–{y_split}; out-of-sample = {y_split + 1}–{strat.index[-1]:%Y}"
-                   + (f" and {strat.index[0]:%Y}–{y_in0 - 1}" if has_pre else "")
+        st.caption(f"In-sample (ranking) = {y_in0}–{y_split}; out-of-sample = {y_split + 1}–{months_all[-1]:%Y}"
+                   + (f" and {months_all[0]:%Y}–{y_in0 - 1}" if has_pre else "")
                    + ". Highlighted: the design set in the sidebar, when it is in the list.")
         pairs = [("in", "out")] + ([("in", "pre"), ("out", "pre")] if has_pre else [])
         rhos = " · ".join(f"{P_SHORT[a]} vs {P_SHORT[b]}: **{ps[f'{key}_{a}'].corr(ps[f'{key}_{b}'], method='spearman'):.2f}**"

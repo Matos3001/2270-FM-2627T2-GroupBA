@@ -16,7 +16,7 @@ private-key API or a GitHub-hosted file "as long as a TA can run your code on th
 |---|---|
 | `core.py` | Single source of truth (copied verbatim into the notebook): universe + Morningstar loader/cleaning, Yahoo loader, NumPy `backtest`, `benchmarks`/`mix_returns`, `param_study`/`above_median_both`, metrics, presentation constants (`SERIES`, `SEMANTIC`, `DIVERGING`, `SEQUENTIAL`, `MPL_RC`). |
 | `build_notebook.py` | Generates `FM_backtest.ipynb` (core pasted verbatim; a test checks sync). Rebuild after every core change, then re-execute. |
-| `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. |
+| `app.py` | Streamlit app (redesigned, see below). Start **from the repo root** so `.streamlit/config.toml` (theme) applies. Light/dark switching is live: HTML uses CSS `light-dark()`, charts are drawn light and recoloured by `chart_css()`. A Period bar (1Y-20Y / Since, plus an Ending month) windows the whole page except the parameter study; the 2000 run is sliced, not relaunched; trailing returns count back from the ending month. |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI coding agent working here (CLAUDE.md imports AGENTS.md). |
 | `tests/test_core.py` | 57 tests (fast engine == verbatim reference engine, loader on fake exports, stale lines, T-bill row, OLS closed form, quarterly mixes, late series, series styles, ...). |
 | `morningstar/morningstar_monthly_v2.csv` | **The data** (converted from `..._v2.xlsx` by `morningstar/convert_export.py`, identical). xlsx files git-ignored. |
@@ -68,7 +68,7 @@ GDX 8.2%, Konwave 9.0% (own window from Dec-2003). Parameter study (720 designs;
 2000-09): Spearman Sharpe in-vs-out −0.73, in-vs-pre +0.66, out-vs-pre −0.21 (t-stat: −0.59 / +0.64); ours ranks
 149 / 518 / 48 on Sharpe and 127 / 514 / 17 on alpha t (in / 18-26 / 00-09); best full-sample t 3.10 < Bonferroni
 bar 3.8; 72 (Sharpe) / 93 (t) designs above median in all three periods. Yahoo source: 2 periods only. Momentum (scratch, before fixes): 12-1 among largest 20
-Sharpe 0.51 vs 0.45, edge mostly 2000-17; not adopted (user: "Not now").
+Sharpe 0.51 vs 0.45, edge mostly 2000-17; not adopted (user: "Not now"). Strategy vs 60/40 ACWI/AGG audited (no error): 8.3% vs 5.9% overall, but 14.3% vs 3.5% in 2000-09 and 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present it as period-dependent.
 
 ## Data handling (Morningstar)
 Wide export (static cols + "Monthly Return YYYY-MM USD" % + "Market Cap (in Mil) - Monthly YYYY-MM USD"); universe
