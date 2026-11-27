@@ -7,7 +7,8 @@ headquartered in developed markets, equally weighted, in a miner sleeve (default
 ETF(s) (default IEF, 7–10y) in the rest. Net of trading costs and a 0.15% all-in fee (institutional share class;
 0.25% / 0.40% for standard / retail). Main sample Feb 2000 to Oct 2026, monthly total returns in USD.
 
-- **Live app:** https://<to-be-deployed>.streamlit.app
+- **Live app:** https://goldminers.streamlit.app/ (private: viewers are invited by email; after 12 hours
+  without visits it sleeps and wakes with one click)
 - **Notebook:** `FM_backtest.ipynb` (runs in a fresh Google Colab session: *Runtime → Run all*, after adding the
   `GITHUB_TOKEN` secret, see below)
 

@@ -105,7 +105,7 @@ and 2000-09, project copied out of OneDrive into this git repo.
    2026-11-27; commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>`, set for this repo only;
    Git Credential Manager holds the sign-in). `REPO_RAW_URL` and the notebook's REPO_URL set. Next: the user
    creates a read-only token for graders (Colab secret `GITHUB_TOKEN`), fresh Colab run with only the token,
-   Streamlit Community Cloud deploy (private repo → private app by default; invite graders by email; one private app
+   Streamlit Community Cloud: DEPLOYED 2026-11-27 at https://goldminers.streamlit.app/ (private repo → private app by default; invite graders by email; one private app
    per account; app sleeps after 12 h idle, wake before grading; the CSV is in the repo, so the app needs no token),
    fill notebook placeholders (`<group name>`, `<names>`, APP_URL, REPO_URL in build_notebook.py).
 5. Remaining presentation polish: more notebook tables via `table()`, a key-results table at the top of the notebook,
