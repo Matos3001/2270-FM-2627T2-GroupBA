@@ -37,7 +37,8 @@ Moodle group: *[group name]* · Members: *[names]*
 
 **Strategy.** Each quarter-end, hold the **10 largest gold and silver miners (GDX-style universe) headquartered in
 developed markets** (equal weight, 40% of capital in total) and an **iShares 7-10 Year Treasury ETF (IEF)** for the
-other 60%. Rebalanced quarterly. Net of trading costs and a 0.15% all-in fee (institutional share class). Sample
+other 60%. Rebalanced quarterly. Net of all costs: 0.20% a year all-in for the institutional share class (fund fee,
+the bond ETF's own fee and trading costs). Sample
 **February 2000 to October 2026**, monthly returns in USD.
 
 This notebook reproduces every number, table and figure in the prospectus. It runs top to bottom in a fresh
@@ -261,7 +262,7 @@ key = pd.DataFrame({
           "Maximum drawdown", "Turnover (buys + sells, share of capital a year)", "Trading costs a year"])
 display(table(key, None, f"Key results, {strat.index[0]:%b %Y} \\u2013 {strat.index[-1]:%b %Y}", bold=None, text=[])
         .set_properties(subset=[S], **{"font-weight": "600"}))
-small("Strategy: net of trading costs and the 0.15% fee. Benchmark: investable ETFs (stand-ins before their launch), "
+small("Strategy: net of trading costs and the 0.08% fund fee (0.20% all-in with the bond ETF's own fee). Benchmark: investable ETFs (stand-ins before their launch), "
       "rebalanced quarterly, no costs modelled, so it has no turnover or cost figure. Alpha: regression of monthly "
       "excess returns on the benchmark's, annualized; t-statistic in brackets.")
 notes = "".join(f"<li>{v}</li>" for v in data.get("notes", {}).values())
@@ -273,10 +274,12 @@ small(f"<b>Data.</b> {data['source'].capitalize()} export, {mcap.notna().any().s
 (commission, half-spread and market impact): **5 bps** for US-listed shares, **15 bps** for non-US shares
 (local-market access and FX conversion) and **1 bp** for the Treasury ETF (`COSTS_BPS`).
 
-**Fees.** As an investment fund, the strategy charges an **all-in fee of 0.15% a year for the institutional share
-class** (`MGMT_FEE`, covering management, custody, administration and audit), accrued monthly; standard and retail
-classes would pay 0.25% and 0.40% (`FEE_CLASSES`). All strategy results are **net of trading costs and the
-institutional fee**. Benchmarks are investable ETFs already net of their expense ratios, and peer-fund returns are
+**Fees.** Share classes are priced **all-in**: the fund fee (`MGMT_FEE`: management, custody, administration and
+audit, accrued monthly) plus the bond ETF's own fee inside its returns (IEF 0.15% on the 60% sleeve, about 0.09% a
+year) plus trading costs (about 0.03% a year). The **institutional class costs 0.20% a year all-in, a 0.08% fund
+fee**; standard and retail classes come to about 0.30% and 0.45% all-in (fund fees 0.18% and 0.33%, `FEE_CLASSES`).
+An Irish UCITS version would hold the iShares $ Treasury Bond 7-10yr UCITS ETF (0.07%) and could charge about 0.13%
+for the same 0.20% all-in. All strategy results are **net of trading costs and the institutional fund fee**. Benchmarks are investable ETFs already net of their expense ratios, and peer-fund returns are
 net of their fees.
 
 | Comparable gold-miner ETF | Expense ratio |
@@ -497,7 +500,7 @@ ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0)); ax.legend(loc="l
 ax.set_xlim(dd.index[0], dd.index[-1]); ax.margins(x=0)
 finding(f"The strategy's deepest fall was {PCT1(dd['Strategy'].min())} (trough {dd['Strategy'].idxmin():%b %Y}), against "
         f"{PCT1(dd[PRIMARY_BENCH].min())} for the benchmark and {PCT1(dd['GDX (VanEck Gold Miners)'].min())} for GDX. "
-        f"Trading costs average {BP1(cost_pa)} a year; the all-in fee is {BP1(MGMT_FEE)} a year.")
+        f"Trading costs average {BP1(cost_pa)} a year; the fund fee is {BP1(MGMT_FEE)} a year (0.20% all-in with the bond ETF's fee and trading).")
 titled(fig, f"The deepest fall was {dd['Strategy'].min():.1%}, against {dd[PRIMARY_BENCH].min():.1%} for the "
             f"benchmark and {dd['GDX (VanEck Gold Miners)'].min():.1%} for GDX", "Drawdown from the previous peak")
 plt.show()
@@ -505,14 +508,15 @@ to = res["turnover"].iloc[1:]
 small(f"<b>Turnover</b> (buys + sells in all assets, including the bond ETF): {PCT1(to.sum() / (len(strat) / 12))} of "
       f"capital a year (one-way about {PCT1(to.sum() / (len(strat) / 12) / 2)}). <b>Average trading cost:</b> "
       f"{BP1(res['cost'].sum() / (len(strat) / 12))} of capital a year.")"""),
-    code("""fee_labels = {0.0: "No fee", 0.0015: "0.15% (institutional, base case)", 0.0025: "0.25% (standard class)",
-              0.0040: "0.40% (retail class)", 0.0051: "0.51% (GDX expense ratio)"}
+    code("""fee_labels = {0.0: "No fund fee", 0.0008: "0.08% (institutional, 0.20% all-in, base case)",
+              0.0018: "0.18% (standard, 0.30% all-in)", 0.0033: "0.33% (retail, 0.45% all-in)",
+              0.0051: "0.51% (GDX's expense ratio)"}
 fee_rows = {}
 for fee, label in fee_labels.items():
     m = metrics(backtest(data, fee_pa=fee)["returns"], bench[PRIMARY_BENCH], rf)
     fee_rows[label] = {k: m[k] for k in ["CAGR", "Sharpe ratio", "Alpha (ann.)", "Alpha t-stat"]}
-show(pd.DataFrame(fee_rows).T, PERF_FMT, "Sensitivity to the all-in fee (trading costs at the base case)",
-     bold=fee_labels[0.0015])"""),
+show(pd.DataFrame(fee_rows).T, PERF_FMT, "Sensitivity to the fund fee (trading costs at the base case)",
+     bold=fee_labels[0.0008])"""),
     code("""cost_cases = {"No costs": (0, 0, 0), "Institutional (base)": (5, 15, 1),
               "2x institutional": (10, 30, 2), "Retail-style": (20, 60, 5)}
 rows = {}
@@ -537,7 +541,7 @@ show(pd.DataFrame(rows).T, {**PERF_FMT, "Trading cost a year": BP1},
     "Exclude royalty/streaming": {"include_royalty": False},
     "Exclude silver miners (gold only)": {"include_silver": False},
     "Include emerging-market HQs": {"markets": "all"},
-    "Retail share class (0.40% fee)": {"fee_pa": FEE_CLASSES["Retail (0.40%)"]},
+    "Retail share class (0.45% all-in)": {"fee_pa": FEE_CLASSES["Retail (0.45% all-in)"]},
     "Bonds: 50% SHY / 50% TLT": {"bond": {"SHY": 0.5, "TLT": 0.5}},
     "N = 5": {"n": 5}, "N = 15": {"n": 15},
     "Monthly rebalancing": {"freq": "M"}, "Annual rebalancing": {"freq": "A"},

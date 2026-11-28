@@ -43,5 +43,6 @@ def test_headline_numbers_in_key_results_table():
                     if "text/html" in o.get("data", {}))
     key = re.search(r"Table 1\. Key results.*?</table>", html, flags=re.S).group(0)
     text = re.sub(r"<[^>]+>", " ", key)
-    for number in ["8.3%", "6.9%", "0.46", "0.38", "1.4% (t 2.36)", "−33.7%"]:
+    # institutional class, 0.20% all-in (0.08% fund fee), group decision 2026-11-28
+    for number in ["8.4%", "6.9%", "0.46", "0.38", "1.4% (t 2.48)", "−33.5%"]:
         assert number in text, number

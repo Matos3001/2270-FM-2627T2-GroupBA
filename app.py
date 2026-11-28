@@ -354,13 +354,18 @@ with st.sidebar:
     with st.expander("Rebalancing, fees & costs"):
         freq = st.segmented_control("Rebalancing", ["M", "Q", "A"], required=True, key="freq", width="stretch",
                                     format_func={"M": "Monthly", "Q": "Quarterly", "A": "Annual"}.get)
-        fee_class = st.selectbox("Share class (all-in fee)", list(core.FEE_CLASSES) + ["Custom"], key="fee_class",
-                                 help="All-in annual fee (management, custody, administration, audit), charged "
-                                      "monthly. For reference: GDX 0.51%, GDXJ 0.52%, SGDM 0.46%, RING 0.39%.")
+        fee_class = st.selectbox("Share class", list(core.FEE_CLASSES) + ["Custom"], key="fee_class",
+                                 help="Classes are priced all-in: the fund fee (management, custody, administration, "
+                                      "audit, charged monthly) plus the bond ETF's own fee inside its returns (IEF "
+                                      "0.15% on 60% = 0.09%) plus trading costs (about 0.03%). Institutional: 0.08% "
+                                      "fund fee = 0.20% all-in. For reference (ETF fees alone): GDX 0.51%, GDXJ "
+                                      "0.52%, SGDM 0.46%, RING 0.39%.")
         if fee_class == "Custom":
-            fee_pct = st.number_input("Fee (% per year)", 0.0, 3.0, step=0.05, key="fee_custom")
+            fee_pct = st.number_input("Fund fee (% per year)", 0.0, 3.0, step=0.01, key="fee_custom")
         else:
             fee_pct = core.FEE_CLASSES[fee_class] * 100
+        fee_txt = (f"{fee_class.split('(')[1].rstrip(')')} (fund fee {fee_pct:.2f}%)" if fee_class != "Custom"
+                   else f"a {fee_pct:.2f}% fund fee")
         st.caption("Trading costs, bps of the amount traded (institutional all-in estimates)")
         c_us = st.number_input("US-listed shares", 0.0, 200.0, step=1.0, key="c_us")
         c_intl = st.number_input("Non-US shares (incl. FX)", 0.0, 200.0, step=1.0, key="c_intl")
@@ -433,7 +438,7 @@ chips = ['<span class="chip status">✓ Fund default design</span>' if is_defaul
          else '<span class="chip custom">Custom design · reset in the sidebar</span>',
          '<span class="chip sim">Simulated past performance</span>',
          f'<span class="chip">{start:%b %Y} – {end:%b %Y} · monthly, USD</span>',
-         f'<span class="chip">Net of {fee_pct:.2f}% fee and trading costs</span>']
+         f'<span class="chip">Net of fees and trading costs: {fee_txt}</span>']
 st.html(f'<div class="chips">{"".join(chips)}</div>')
 
 s, b = perf_all.loc["Strategy"], perf_all.loc[bench_choice]
@@ -508,7 +513,7 @@ with tab_over:
                         f"{'equal' if weighting == 'equal' else 'cap'}-weighted",
             "Sleeves": f"{miner_pct}% miners · {100 - miner_pct}% {bond_txt}",
             "Rebalancing": {"M": "Monthly", "Q": "Quarterly", "A": "Annual"}[freq],
-            "All-in fee": f"{fee_pct:.2f}% a year",
+            "Fees": fee_txt[0].upper() + fee_txt[1:],
             "Turnover": f"{to_year:.0%} a year (buys + sells)",
             "Benchmark": style(bench_choice)["short"] if bench_choice != core.PRIMARY_BENCH else bench_choice,
             "Data": SOURCES[source],
@@ -886,8 +891,9 @@ with tab_meth:
 * **Acquisitions:** a company counts as trading only in months with a real return; a holding that stops trading
   earns the T-bill rate until the next rebalance. **Polyus** is written down to zero in February 2022 (foreign
   investors lost access).
-* **Costs and fees:** trading costs per asset type on the amount traded at each rebalance; the all-in fee accrues
-  monthly. Benchmarks are investable ETFs (Vanguard funds, LBMA gold, MSCI ACWI and a self-built GDX index stand in
+* **Costs and fees:** trading costs per asset type on the amount traded at each rebalance; the fund fee accrues
+  monthly. Share classes are priced all-in: fund fee + the bond ETF's own fee + trading costs (institutional 0.20%
+  = 0.08% fund fee + 0.09% IEF on the 60% sleeve + about 0.03% trading). Benchmarks are investable ETFs (Vanguard funds, LBMA gold, MSCI ACWI and a self-built GDX index stand in
   before each launched); mixes are rebalanced on the strategy's schedule, with no costs.
 * **Peer fund:** Konwave Gold Equity (B USD share class), net of the fund's fees; an actively managed gold and silver
   equity fund with a small/mid-cap tilt, so a peer comparison, not a like-for-like benchmark.
@@ -911,7 +917,7 @@ with tab_meth:
 # ---------------------------------------------------------------- footer (every view)
 st.divider()
 st.caption("**Simulated past performance.** Results come from a backtest of a systematic rule on historical data, "
-           f"net of an assumed {fee_pct:.2f}% all-in fee and trading costs; they are not the record of a real fund "
+           f"net of fees and trading costs ({fee_txt}); they are not the record of a real fund "
            "and are not a guide to future returns. Benchmarks are investable ETFs (stand-ins before launch); peer "
            "returns are net of their own fees. Data: Morningstar Direct (licensed, not redistributed), Yahoo Finance, "
            "SEC EDGAR. Nova SBE · 2270 Financial Modeling · Group project. Educational material, not investment advice.")

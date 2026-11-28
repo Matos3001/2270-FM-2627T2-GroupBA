@@ -175,14 +175,19 @@ PRIMARY_BENCH = "40% GDX / 60% IEF"
 # ETFs (very tight spreads). Benchmarks carry none.
 COSTS_BPS = {"us": 5.0, "intl": 15.0, "etf": 1.0}
 
-# All-in annual fee (TER: management, custody, administration, audit) of the strategy as a
-# fund, accrued monthly (fee/12 of assets). Share classes follow a comparable systematic
-# fund (15 bps all-in for its $5m institutional class, 25-40 bps for others). Competitor
-# ETFs (Morningstar, prospectus net expense ratio): GDX 0.51%, GDXJ 0.52%, SGDM 0.46%,
-# RING 0.39%. Benchmark ETF returns are already net of their own expense ratios, and
-# peer-fund returns are net of their fees.
-FEE_CLASSES = {"Institutional (0.15%)": 0.0015, "Standard (0.25%)": 0.0025, "Retail (0.40%)": 0.0040}
-MGMT_FEE = FEE_CLASSES["Institutional (0.15%)"]
+# Fund fee (management, custody, administration, audit), accrued monthly (fee/12 of assets).
+# Group decision (2026-11-28): share classes are priced ALL-IN, i.e. fund fee + the bond ETF's
+# own fee inside its returns (IEF 0.15% x 60% = 0.09%) + trading costs (about 0.03% a year).
+# Institutional (headline): 0.20% all-in -> fund fee 0.08%; standard 0.30% all-in (fund fee
+# 0.18%), between the DIY cost of the benchmark (0.25% with UCITS ETFs, 0.29% with US ETFs) and
+# the earlier 0.35%; retail 0.45% all-in (fund fee 0.33%). The Irish UCITS fund would hold
+# the iShares $ Treasury Bond 7-10yr UCITS ETF (0.07%) and could charge about 0.13% for the
+# same 0.20% all-in. Competitor ETFs (Morningstar, prospectus net expense ratio): GDX 0.51%,
+# GDXJ 0.52%, SGDM 0.46%, RING 0.39%. Benchmark ETF returns are already net of their own
+# expense ratios, and peer-fund returns are net of their fees.
+FEE_CLASSES = {"Institutional (0.20% all-in)": 0.0008, "Standard (0.30% all-in)": 0.0018,
+               "Retail (0.45% all-in)": 0.0033}
+MGMT_FEE = FEE_CLASSES["Institutional (0.20% all-in)"]
 
 # SEC asks automated clients to identify themselves; a generic label is used here.
 SEC_HEADERS = {"User-Agent": "FM-coursework-backtest research@example.com"}

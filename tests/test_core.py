@@ -75,8 +75,12 @@ def test_management_fee(data):
 
 
 def test_fee_classes():
-    assert core.MGMT_FEE == core.FEE_CLASSES["Institutional (0.15%)"] == 0.0015
+    assert core.MGMT_FEE == core.FEE_CLASSES["Institutional (0.20% all-in)"] == 0.0008
     assert all(0 < f < 0.01 for f in core.FEE_CLASSES.values())
+    # all-in = fund fee + IEF's own fee on the 60% sleeve + about 3 bps of trading costs
+    for label, fee in core.FEE_CLASSES.items():
+        all_in = float(label.split("(")[1].split("%")[0]) / 100
+        assert abs(fee + 0.6 * core.ETF_EXPENSE["IEF"] + 0.0003 - all_in) < 0.00015, label
 
 
 def test_costs_differ_by_asset_type():

@@ -1,6 +1,6 @@
 # Project state (handoff) — FM 2270 group assignment, gold-miner strategy
 
-Last updated: 2026-11-27 (notebook polish + gold-tinted light mode in the app). Read this first.
+Last updated: 2026-11-27 (notebook polish + gold-tinted light mode in the app). Read this first. Model assumptions, agreed one by one: `ASSUMPTIONS.md` (#1-14 done, #15-23 next).
 
 ## Assignment (`2270_FM_group_assignment_v2.pdf`, kept outside the repo in the course folder)
 Prospectus PDF (≤7 content pages incl. references and app evidence; group name + members; **later**) + Jupyter
@@ -39,7 +39,7 @@ repository 2270-FM-2627T2-GroupBA and the local folder `fm-gold-miners`.
 40% miners / 60% IEF · **10 largest by market cap**, **equal weight** · **quarterly** rebalancing · GDX-style universe
 (gold + silver miners + royalty/streaming + developers) · **developed-market HQ only** (MSCI list incl. **Hong Kong**,
 so Zijin Gold International is a candidate from Sep-2025; AngloGold developed from Sep-2023; Polyus written off
-Feb-2022) · costs 5/15/1 bps (US / non-US / ETF) · **all-in fee 0.15% (institutional)**, classes 0.25%/0.40% ·
+Feb-2022) · costs 5/15/1 bps (US / non-US / ETF) · **fees priced all-in: institutional 0.20% = 0.08% fund fee + IEF's 0.09% on the sleeve + ~0.03% trading** (group decision 2026-11-28; standard/retail ~0.30%/0.45% all-in = fund fees 0.18%/0.33% (standard set between the DIY benchmark cost, 0.25-0.29%, and 0.35%); was 0.15%/0.25%/0.40% fund fees) ·
 **main data = Morningstar, Feb 2000 – Oct 2026** (`START="2000-02-01"`, `END="2026-10-31"`); Yahoo API-only replication
 from 2010 (`YAHOO_START`) in notebook Section 11 and as an app data toggle. Benchmark 40% GDX / 60% IEF, **mixes rebalanced
 quarterly like the strategy** (methodology fix; `BENCH_FREQ`). Others: GDX, Gold (GLD; LBMA before 2004), 60/40 and
@@ -56,18 +56,18 @@ Parameter-study periods (restored 2026-11-27 to the original setup): **in-sample
 `core.STUDY_IN_START`/`STUDY_SPLIT`), **out-of-sample 2018-2026** (`_out`) and **2000-2009** (`_pre`, Morningstar
 only; NaN with Yahoo). Between the Morningstar switch and this fix, the split silently made in-sample 2000-2017.
 
-## Headline numbers (Morningstar, after all review fixes)
+## Headline numbers (Morningstar, institutional class 0.20% all-in; updated 2026-11-28)
 | | Strategy | 40% GDX/60% IEF |
 |---|---|---|
-| CAGR | 8.3% | 6.9% |
+| CAGR | 8.4% | 6.9% |
 | Mean return (×12) | 9.3% | 7.9% |
 | Volatility | 16.1% | 15.9% |
 | Sharpe | 0.46 | 0.38 |
-| Alpha (t) | 1.4% (2.36) | – |
-| Beta / Max DD | 1.00 / −33.7% | 1.00 / −38.0% |
+| Alpha (t) | 1.4% (2.48) | – |
+| Beta / Max DD | 1.00 / −33.5% | 1.00 / −38.0% |
 
-Turnover 47%/yr two-way (~24% one-way), trading costs 0.03%/yr. 2000-2009: CAGR 14.3% vs 11.3%, Sharpe 0.73 vs 0.59,
-alpha 2.5% (t 2.11). 2010-2026: 4.9% vs 4.4%, alpha 0.6% (t 0.98). Launched 2006: 6.2% vs 5.2% (t 1.83). Yahoo
+Turnover 47%/yr two-way (~24% one-way), trading costs 0.03%/yr. 2000-2009: CAGR 14.4% vs 11.3%, Sharpe 0.73 vs 0.59,
+alpha 2.5% (t 2.17). 2010-2026: 5.0% vs 4.4%, alpha 0.6% (t 1.10). (Figures below this point were measured at the earlier 0.15% fund fee; they move by under 0.1 pt.) Launched 2006: 6.2% vs 5.2% (t 1.83). Yahoo
 2010+: 5.7% CAGR, alpha 1.3% (t 2.10) vs Morningstar 2010+ alpha 0.6% → survivorship bias ~0.7 pt/yr. Gold 9.9%,
 GDX 8.2%, Konwave 9.0% (own window from Dec-2003). Parameter study (720 designs; in 2010-17, out 2018-26 and
 2000-09): Spearman Sharpe in-vs-out −0.73, in-vs-pre +0.66, out-vs-pre −0.21 (t-stat: −0.59 / +0.64); ours ranks

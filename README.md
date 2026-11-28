@@ -4,8 +4,8 @@ Streamlit app and backtest notebook for the 2270 Financial Modeling group assign
 
 **Strategy:** each quarter-end, hold the N (default 10) largest gold and silver miners (GDX-style universe)
 headquartered in developed markets, equally weighted, in a miner sleeve (default 40%), with iShares Treasury
-ETF(s) (default IEF, 7–10y) in the rest. Net of trading costs and a 0.15% all-in fee (institutional share class;
-0.25% / 0.40% for standard / retail). Main sample Feb 2000 to Oct 2026, monthly total returns in USD.
+ETF(s) (default IEF, 7–10y) in the rest. Net of all costs: 0.20% a year all-in for the institutional share class (0.08% fund
+fee + the bond ETF's own fee + trading costs; about 0.30% / 0.45% all-in for standard / retail). Main sample Feb 2000 to Oct 2026, monthly total returns in USD.
 
 - **Live app:** https://goldminers.streamlit.app/ (private: viewers are invited by email; after 12 hours
   without visits it sleeps and wakes with one click)
