@@ -18,5 +18,37 @@ note on why or on its effect. Status: agreed = discussed and accepted as worded.
 | 12 | Returns, tax, currency | Morningstar monthly total returns in USD (dividends reinvested gross of withholding tax; local prices converted at month-end FX; no currency hedging). For an Irish-domiciled fund, treaty withholding on dividends is 15% for US and Canadian companies and about 0% for UK, Hong Kong and franked Australian dividends, so the effect is about 0.05-0.1% a year on the miner sleeve; the benchmark ETFs' returns are already net of their own withholding, so the comparison slightly favours the strategy by about that amount. Investors outside USD also bear currency risk. | agreed (treaty rates to be checked against a source) |
 | 13 | Trading costs | 5 bps (USD-quoted shares), 15 bps (other currencies, incl. FX conversion) and 1 bp (Treasury ETF) per trade on the amount traded, charged at rebalances; institutional all-in estimates held fixed over 2000-2026, with no market impact (see capacity, #3). About 0.03% a year at 47% annual turnover; tripling them gives CAGR 8.2% vs 8.3% and alpha t-stat 2.27 vs 2.36 (measured at the earlier 0.15% fund fee). | agreed |
 | 14 | Fees (all-in pricing) | Share classes are priced all-in: fund fee (management, custody, administration, audit; no performance fee; accrued monthly) + the bond ETF's own fee inside its returns (IEF 0.15% on the 60% sleeve, about 0.09% a year) + trading costs (#13, about 0.03%). Institutional class (headline): 0.20% all-in = 0.08% fund fee; standard 0.30% all-in (fund fee 0.18%; set between the cost of building the benchmark yourself, 0.25% with UCITS ETFs or 0.29% with US ETFs, and 0.35%) and retail 0.45% all-in (fund fee 0.33%). Rationale: a simple, low-turnover systematic product should price like cheap index funds; a lower fee only for very large tickets. The Irish UCITS fund would hold the iShares $ Treasury Bond 7-10yr UCITS ETF (0.07%, Morningstar) and could charge about 0.13% for the same 0.20% all-in; the backtest keeps IEF (longest history; the benchmark holds the same sleeve, so alpha is unaffected). Benchmarks are compared net of their own ETF fees. Results at 0.20% all-in: CAGR 8.4%, alpha 1.4% (t 2.48); t-stat 2.31 at 0.30% (standard) and 2.05 at 0.45% (retail) all-in. Using UCITS ETFs throughout would change costs by about 0.04% a year (GDX UCITS 0.53% vs 0.51%; Treasury 0.07% vs 0.15%) and leave alpha essentially unchanged, so the backtest keeps the longer US-listed histories. | agreed; applied 2026-11-28 (headline numbers updated) |
+| 15 | Taxes on the fund | No tax at fund level (an Irish-domiciled fund pays no Irish tax on its income or gains); only dividend withholding at source applies (#12). Investors' own taxes depend on their country and are not modelled. | DRAFT, proposed 2026-11-29, not yet agreed |
+| 16 | Benchmarks | Primary 40% GDX / 60% IEF (the same two exposures held passively), plus GDX, gold, 60/40 and 40/60 ACWI/AGG, 100% IEF and the Konwave peer fund; ETF returns net of their own fees; mixes rebalanced on the strategy's quarter-end dates with no trading costs (about 0.005% a year at 1 bp, slightly favouring the benchmark). GDX includes emerging-market miners and weights by size, so alpha against it measures the combined effect of the fund's three differences (developed-HQ only, the 10 largest, equal weight), not stock picking. | DRAFT, proposed 2026-11-29; UCITS wording under discussion (see below) |
 
-To raise at #16: an Irish UCITS fund cannot hold 60% in a US-listed ETF (IEF is non-UCITS); it would hold the iShares $ Treasury Bond 7-10yr UCITS ETF or the bonds directly. The backtest uses IEF for its long history; the prospectus should name the UCITS vehicle.
+## Under discussion (2026-11-29): how the real fund would hold the bond sleeve
+
+The row-14 sentence "the Irish UCITS fund would hold the iShares $ Treasury Bond 7-10yr UCITS ETF" is **wrong as stated**
+and will be rewritten once agreed:
+
+- **UCITS limit:** a UCITS fund may invest at most 20% of its assets in any single other fund (UCITS Directive
+  Art. 55), so 60% in one Treasury ETF (IEF or its UCITS version) is not allowed. Rates and articles to be confirmed
+  against a source.
+- **Options:** (a) hold 7-10 year US Treasuries directly: UCITS allows up to 100% in one government's bonds with at
+  least six different issues, none above 30% of the fund (Art. 54). Six is only the legal floor; a real sleeve would
+  hold roughly 8-12 notes spread across 7-10 years, rolled as they age out of the band (Treasury trades cost about
+  1-3 bps), to track the index's maturity profile. (b) three different 7-10y Treasury UCITS ETFs at 20% each (allowed,
+  but keeps an ETF fee layer). (c) an Irish QIAIF (professional investors only, no diversification limits) could hold
+  IEF as-is, but the standard and retail classes need UCITS.
+- **Is IEF a good measure?** Reasonable and conservative: IEF is about the 7-10y Treasury index minus its 0.15% fee,
+  while directly held bonds earn about the index minus a small holding cost (about 0.02-0.05%), so IEF understates a
+  direct sleeve by roughly 0.06-0.08% a year for the fund. Proposal: keep IEF on both sides for the main results
+  (alpha untouched by an implementation choice) and show "Treasuries held directly" only as a sensitivity.
+- **Index data already in the export:** ICE U.S. Treasury 7-10 Year Bond TR USD (the index IEF tracks), but only from
+  Mar 2016 (ICE took over the index family then), so it can serve the post-2016 sensitivity but not a pre-2002
+  stand-in; that would need IEF's earlier index (Bloomberg/Barclays US Treasury 7-10 Year). The export also has the
+  Bloomberg US Aggregate Bond TR index from Jan 2000 (unused), a possible replacement for the Vanguard fund as AGG's
+  stand-in before Oct 2003.
+- **Before Aug 2002** the IEF stand-in is the Vanguard Intermediate-Term Treasury fund, whose maturities do not match
+  7-10 years: a real mismatch to state under #17.
+- **UCITS 5/10/40 rule** (Art. 52): at most 10% in one company, and positions above 5% may total at most 40%. The 4%
+  miner positions are well inside it; only after an extreme intra-quarter miner rally could the fund need to trim
+  before the quarter-end (footnote for #9-10).
+
+Next to review: #17 (stand-ins and return types, incl. the return-type table), #18 (risk-free), #19-21 (measurement),
+#22 (Yahoo replication), #23 (peer fund).
