@@ -442,7 +442,14 @@ chips = ['<span class="chip status">✓ Fund default design</span>' if is_defaul
 st.html(f'<div class="chips">{"".join(chips)}</div>')
 
 s, b = perf_all.loc["Strategy"], perf_all.loc[bench_choice]
-sig = abs(s["Alpha t-stat"]) >= 1.96
+t_s = s["Alpha t-stat"]
+t_cut = core.t_critical(int(s["Months"]))      # exact two-sided 5% cut-off for this window's length
+if pd.isna(t_s) or pd.isna(t_cut):             # e.g. too few months in the window
+    sig, t_txt, sig_txt = False, "t-stat not available", "significance unavailable"
+else:
+    sig = abs(t_s) >= t_cut
+    t_txt = "t-stat " + f"{t_s:.2f}".replace("-", "−")
+    sig_txt = "sig. at 5%" if sig else "not sig. at 5%"
 d_cagr = (s["CAGR"] - b["CAGR"]) * 100
 d_vol = (s["Ann. volatility"] - b["Ann. volatility"]) * 100
 d_sh = s["Sharpe ratio"] - b["Sharpe ratio"]
@@ -454,15 +461,17 @@ tiles = [   # label, value, compare text, delta chip, chip colour (pos / neg / n
      fmt_pct(d_vol / 100, signed=True)[:-1] + " pt", "neu"),
     ("Sharpe ratio", f"{s['Sharpe ratio']:.2f}", f"Bmk {b['Sharpe ratio']:.2f}",
      f"{d_sh:+.2f}".replace("-", "−"), sign_cls(d_sh)),
-    ("Alpha, annual", fmt_pct(s["Alpha (ann.)"]), "t-stat " + f"{s['Alpha t-stat']:.2f}".replace("-", "−"),
-     "sig. at 5%" if sig else "not sig. at 5%", "pos" if sig and s["Alpha (ann.)"] > 0 else "neu"),
+    ("Alpha, annual", fmt_pct(s["Alpha (ann.)"]), t_txt, sig_txt,
+     "pos" if sig and s["Alpha (ann.)"] > 0 else "neu"),
     ("Beta", f"{s['Beta']:.2f}", "vs benchmark", None, "neu"),
     ("Max drawdown", fmt_pct(s["Max drawdown"]), f"Bmk {fmt_pct(b['Max drawdown'])}",
      f"{abs(d_dd):.1f} pt {'shallower' if d_dd >= 0 else 'deeper'}", sign_cls(d_dd)),
 ]
 kpi_strip(tiles)        # 6 across on desktop, 3 on a narrow window, 2 on a phone
 st.caption(f"CAGR = compound annual growth rate. Benchmark: {bench_choice} (mixes rebalanced on the strategy's "
-           "schedule). Alpha and beta from OLS of monthly excess returns over the T-bill rate.")
+           "schedule). Alpha and beta from OLS of monthly excess returns over the T-bill rate"
+           + (f"; significant at 5% if |t| ≥ {t_cut:.2f} (two-sided, exact t for {int(s['Months'])} months)."
+              if pd.notna(t_cut) else "."))
 
 tab_over, tab_ret, tab_risk, tab_cmp, tab_port, tab_study, tab_meth = st.tabs(
     ["Overview", "Returns", "Risk & drawdowns", "Benchmarks & peers", "Portfolio", "Design research",

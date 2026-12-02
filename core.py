@@ -435,7 +435,8 @@ def _finish(mcap: pd.DataFrame, rets: pd.DataFrame, months: pd.DatetimeIndex,
         if t not in mcap.columns:
             continue
         d = pd.Timestamp(d)
-        rets.loc[d, t] = -1.0
+        if d in rets.index:                       # only inside the loaded period (never adds a row)
+            rets.loc[d, t] = -1.0
         rets.loc[rets.index > d, t] = np.nan
         mcap.loc[mcap.index >= d, t] = np.nan
     return mcap, rets
@@ -636,12 +637,20 @@ def _resolve(path: str) -> str:
     raise FileNotFoundError(f"{path} not found locally and REPO_RAW_URL is not set")
 
 
+GITHUB_HOSTS = {"raw.githubusercontent.com", "github.com", "api.github.com"}   # the only hosts sent the token
+
+
 def _read_table(path: str) -> pd.DataFrame:
-    """A .xlsx or .csv file from a local path or URL (private GitHub: token from GITHUB_TOKEN)."""
+    """A .xlsx or .csv file from a local path or URL (private GitHub: token from GITHUB_TOKEN).
+
+    The token is sent only over HTTPS to GitHub's own hosts, never to any other address."""
     path = _resolve(path)
     if path.startswith("http"):
+        from urllib.parse import urlparse
         token = os.environ.get("GITHUB_TOKEN")
-        headers = {"Authorization": f"token {token}"} if token and "github" in path else {}
+        url = urlparse(path)
+        to_github = url.scheme == "https" and url.hostname in GITHUB_HOSTS
+        headers = {"Authorization": f"token {token}"} if token and to_github else {}
         resp = requests.get(path, headers=headers, timeout=120)
         if resp.status_code == 404 and not token:
             raise PermissionError("The repository is private: set the GITHUB_TOKEN secret (see Section 1).")
@@ -1185,6 +1194,8 @@ def _ols_alpha(y: np.ndarray, x: np.ndarray) -> tuple[float, float, float]:
     n = len(y)
     xm, ym = x.mean(), y.mean()
     sxx = ((x - xm) ** 2).sum()
+    if n < 3 or sxx == 0:                          # no estimate: too few months or a flat benchmark
+        return np.nan, np.nan, np.nan
     beta = ((x - xm) * (y - ym)).sum() / sxx
     alpha = ym - beta * xm
     resid = y - alpha - beta * x
@@ -1202,27 +1213,51 @@ def metrics(r: pd.Series, bench: pd.Series, rf: pd.Series) -> dict:
     returns. Alpha and beta from OLS of excess returns on benchmark excess returns (alpha
     x12; beta NOT annualized; t-stat with the usual OLS standard error). Information
     ratio = annualized mean active return / annualized tracking error (active = r - bench).
+    Max drawdown counts from the opening value of 1, so a fall in the first month is included.
+    With fewer than 3 shared months nothing can be estimated: every measure is NaN.
     """
     df = pd.concat({"r": r, "b": bench, "rf": rf}, axis=1, sort=True).dropna()
+    if len(df) < 3:
+        return {**dict.fromkeys(METRIC_NAMES, np.nan), "Months": len(df)}
     ex, bx = df["r"] - df["rf"], df["b"] - df["rf"]
-    alpha, beta, t_alpha = _ols_alpha(ex.to_numpy(), bx.to_numpy())
     active = df["r"] - df["b"]
     te = active.std() * np.sqrt(12)
-    same = te < 1e-10                              # series is the benchmark itself
+    same = bool((active.abs() < 1e-12).all())      # the series is the benchmark itself
+    alpha, beta, t_alpha = (0.0, 1.0, np.nan) if same else _ols_alpha(ex.to_numpy(), bx.to_numpy())
     wealth = (1 + df["r"]).cumprod()
     return {
         "CAGR": wealth.iloc[-1] ** (12 / len(df)) - 1,
         "Mean return (ann.)": df["r"].mean() * 12,
         "Ann. volatility": df["r"].std() * np.sqrt(12),
         "Sharpe ratio": ex.mean() * 12 / (ex.std() * np.sqrt(12)),
-        "Alpha (ann.)": 0.0 if same else alpha * 12,
-        "Alpha t-stat": np.nan if same else t_alpha,
-        "Beta": 1.0 if same else beta,
-        "Tracking error": 0.0 if same else te,
-        "Information ratio": np.nan if same else active.mean() * 12 / te,
-        "Max drawdown": (wealth / wealth.cummax() - 1).min(),
+        "Alpha (ann.)": alpha * 12,
+        "Alpha t-stat": t_alpha,
+        "Beta": beta,
+        "Tracking error": te,
+        "Information ratio": active.mean() * 12 / te if te > 1e-12 else np.nan,   # a constant gap has none
+        "Max drawdown": max_drawdown(df["r"]),
         "Months": len(df),
     }
+
+
+METRIC_NAMES = ("CAGR", "Mean return (ann.)", "Ann. volatility", "Sharpe ratio", "Alpha (ann.)", "Alpha t-stat",
+                "Beta", "Tracking error", "Information ratio", "Max drawdown")
+
+
+def max_drawdown(r: pd.Series) -> float:
+    """Deepest fall from a previous peak, starting from an opening value of 1 (as in the drawdown chart)."""
+    wealth = np.concatenate([[1.0], (1 + r.dropna()).cumprod().to_numpy()])
+    return float((wealth / np.maximum.accumulate(wealth) - 1).min())
+
+
+def t_critical(months: int, level: float = 0.05, tests: int = 1, two_sided: bool = True) -> float:
+    """Exact Student-t cut-off for an alpha t-stat from `months` monthly observations (months - 2 degrees of
+    freedom). tests > 1 applies the Bonferroni correction (level / tests)."""
+    from scipy import stats
+    if months < 3:
+        return np.nan
+    p = level / tests
+    return float(stats.t.ppf(1 - p / 2 if two_sided else 1 - p, months - 2))
 
 
 def extra_metrics(r: pd.Series, bench: pd.Series, rf: pd.Series) -> dict:
@@ -1234,10 +1269,12 @@ def extra_metrics(r: pd.Series, bench: pd.Series, rf: pd.Series) -> dict:
     months. VaR 95% = 5th percentile of monthly returns (historical).
     """
     df = pd.concat({"r": r, "b": bench, "rf": rf}, axis=1, sort=True).dropna()
+    if len(df) < 3:
+        return dict.fromkeys(EXTRA_NAMES, np.nan)
     ex = df["r"] - df["rf"]
     downside = np.sqrt((np.minimum(ex, 0) ** 2).mean()) * np.sqrt(12)
     wealth = (1 + df["r"]).cumprod()
-    mdd = (wealth / wealth.cummax() - 1).min()
+    mdd = max_drawdown(df["r"])                    # from the opening value of 1, as in metrics()
     cagr = wealth.iloc[-1] ** (12 / len(df)) - 1
     up, down = df["b"] > 0, df["b"] < 0
     return {
@@ -1251,9 +1288,14 @@ def extra_metrics(r: pd.Series, bench: pd.Series, rf: pd.Series) -> dict:
         "Skewness": df["r"].skew(),
         "Excess kurtosis": df["r"].kurt(),
         "Correlation": df["r"].corr(df["b"]),
-        "Up capture": df.loc[up, "r"].mean() / df.loc[up, "b"].mean(),
-        "Down capture": df.loc[down, "r"].mean() / df.loc[down, "b"].mean(),
+        "Up capture": df.loc[up, "r"].mean() / df.loc[up, "b"].mean() if up.any() else np.nan,
+        "Down capture": df.loc[down, "r"].mean() / df.loc[down, "b"].mean() if down.any() else np.nan,
     }
+
+
+EXTRA_NAMES = ("Sortino ratio", "Calmar ratio", "Downside deviation", "Best month", "Worst month",
+               "% positive months", "VaR 95% (monthly)", "Skewness", "Excess kurtosis", "Correlation",
+               "Up capture", "Down capture")
 
 
 def performance_table(series: pd.DataFrame, bench: pd.Series, rf: pd.Series,
@@ -1319,12 +1361,20 @@ def drawdown_episodes(r: pd.Series, top: int | None = 5) -> pd.DataFrame:
     """Peak-to-recovery drawdown episodes, deepest first.
 
     Peak = last high before the fall; Trough = lowest point; Recovery = first month-end
-    back at or above the peak (blank if not yet recovered).
+    back at or above the peak (blank if not yet recovered). A series that starts late (a peer fund)
+    starts from 1 the month before its first return; months without a return are skipped, so no
+    peak, trough or recovery is placed on an unobserved month.
     """
-    wealth = cumulative(r.to_frame("x"))["x"]
-    peak_val, peak_date = wealth.iloc[0], wealth.index[0]
+    first = r.first_valid_index()
+    r = r.loc[first:] if first is not None else r.iloc[:0]
+    wealth = cumulative(r.to_frame("x"))["x"] if len(r) else pd.Series(dtype=float)
+    if len(wealth) < 2:
+        wealth = pd.Series(dtype=float)
+    peak_val, peak_date = (wealth.iloc[0], wealth.index[0]) if len(wealth) else (np.nan, pd.NaT)
     episodes, cur = [], None
     for d, v in wealth.iloc[1:].items():
+        if pd.isna(v):                             # no return this month: nothing observed
+            continue
         if v >= peak_val:
             if cur is not None:
                 cur["Recovery"] = d

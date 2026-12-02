@@ -523,7 +523,8 @@ rows = {}
 for name, (us, intl, etf) in cost_cases.items():
     for freq in ["M", "Q", "A"]:
         out = backtest(data, freq=freq, cost_us_bps=us, cost_intl_bps=intl, cost_etf_bps=etf)
-        m = metrics(out["returns"], bench[PRIMARY_BENCH], rf)
+        b_f = benchmarks(data, out["returns"].index, freq)[PRIMARY_BENCH]   # benchmark on the same schedule
+        m = metrics(out["returns"], b_f, rf)
         rows[(name, {"M": "Monthly", "Q": "Quarterly", "A": "Annual"}[freq])] = {
             "CAGR": m["CAGR"], "Sharpe ratio": m["Sharpe ratio"], "Alpha (ann.)": m["Alpha (ann.)"],
             "Information ratio": m["Information ratio"], "Trading cost a year": out["cost"].sum() / (len(strat) / 12)}
@@ -531,7 +532,8 @@ show(pd.DataFrame(rows).T, {**PERF_FMT, "Trading cost a year": BP1},
      "Sensitivity to trading costs and rebalancing frequency (fee at the base case)",
      bold=lambda r: r == ("Institutional (base)", "Quarterly"),
      note="Cases: no costs; institutional (5 / 15 / 1 bp for US shares / non-US shares / Treasury ETF, base case); "
-          "double; retail-style (20 / 60 / 5 bp). Each case is run with monthly, quarterly and annual rebalancing.")"""),
+          "double; retail-style (20 / 60 / 5 bp). Each case is run with monthly, quarterly and annual rebalancing; "
+          "the benchmark mix is rebalanced on the same schedule.")"""),
 
     md(sec("robust", "Robustness: changing one assumption at a time") +
        "\nEach row changes one design choice of the default strategy and leaves the rest unchanged."),
@@ -552,7 +554,8 @@ show(pd.DataFrame(rows).T, {**PERF_FMT, "Trading cost a year": BP1},
 rob = {}
 for name, kw in variants.items():
     r = backtest(data, **kw)["returns"]
-    m = metrics(r, bench[PRIMARY_BENCH], rf)
+    b_v = benchmarks(data, r.index, kw["freq"])[PRIMARY_BENCH] if "freq" in kw else bench[PRIMARY_BENCH]
+    m = metrics(r, b_v, rf)                    # benchmark mix rebalanced on the variant's schedule
     rob[name] = {k: m[k] for k in ["CAGR", "Ann. volatility", "Sharpe ratio", "Alpha (ann.)", "Beta",
                                    "Information ratio", "Max drawdown"]}
 rd = pd.DataFrame(rob).T
@@ -592,13 +595,12 @@ is_default = ((study["weighting"] == "equal") & (study["markets"] == "developed"
               & study["include_silver"] & study["include_royalty"])
 d = study[is_default & (study["miner_weight"].round(2) == 0.4) & (study["n"] == 10)].iloc[0]     # our design
 rho = lambda a, b: study[f"sharpe_{a}"].corr(study[f"sharpe_{b}"], method="spearman")
-from statistics import NormalDist
-t_bonf = NormalDist().inv_cdf(1 - 0.05 / len(study))           # one-sided 5%, Bonferroni over all designs
+t_bonf = t_critical(len(strat), 0.05, tests=len(study), two_sided=False)   # one-sided 5%, Bonferroni, exact t
 finding(f"Design rankings are unstable across periods: the Sharpe-ratio rank correlation is {rho('in', 'out'):+.2f} "
         f"between 2010-17 and 2018-26 and {rho('in', 'pre'):+.2f} between 2010-17 and 2000-09. Our design ranks "
         f"{int(d['rank_in'])}, {int(d['rank_out'])} and {int(d['rank_pre'])} of {len(study)} in 2010-17, 2018-26 and "
         f"2000-09. The best full-sample alpha t-stat of any design is {study['tstat_full'].max():.2f}, below the "
-        f"multiple-testing bar of {t_bonf:.1f}.")
+        f"multiple-testing bar of {t_bonf:.2f}.")
 panels = [("sharpe_full", "Full sample"), ("sharpe_in", "In-sample 2010-17"),
           ("sharpe_out", "Out-of-sample 2018-26"), ("sharpe_pre", "2000-09")]
 heats = {col: study[is_default].pivot(index="n", columns="miner_weight", values=col) for col, _ in panels}
@@ -680,8 +682,8 @@ for metric, label in [("sharpe", "Sharpe ratio"), ("tstat", "Alpha t-stat")]:
                       **{f"Our design: rank {p}": int(rk[p][ours]) for p in PERIODS3},
                       **{f"Our design: {label} {p}": study.loc[ours, f"{metric}_{p}"] for p in PERIODS3}}
 small(f"<b>Multiple testing.</b> Highest full-sample alpha t-stat among {len(study)} designs: "
-      f"{study['tstat_full'].max():.2f}. With {len(study)} designs tested, a t-stat must exceed about {t_bonf:.1f} "
-      f"(Bonferroni, 5% one-sided) before the best design can be called significant; designs above that: "
+      f"{study['tstat_full'].max():.2f}. With {len(study)} designs tested, a t-stat must exceed {t_bonf:.2f} "
+      f"(Bonferroni, 5% one-sided, exact t with {len(strat) - 2} degrees of freedom) before the best design can be called significant; designs above that: "
       f"{(study['tstat_full'] > t_bonf).sum()}.")
 summ = pd.DataFrame(summary)
 summ = summ.apply(lambda r: r.map(INT0 if r.name.startswith(("Designs", "Our design: rank")) else RATIO2), axis=1)

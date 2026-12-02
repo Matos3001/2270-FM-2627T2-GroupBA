@@ -163,6 +163,82 @@ def test_drawdown_episodes():
     assert e["Months down"] == 1 and e["Months to recover"] == 2 and e["Total months"] == 3
 
 
+def test_drawdown_episodes_late_start_and_gap():
+    """Review #10: a series that starts late (peer fund) or has a missing month gets its real episodes."""
+    idx = pd.date_range("2020-01-31", periods=8, freq="ME")
+    r = pd.Series([np.nan, np.nan, 0.10, -0.50, np.nan, 0.20, 1.0, 0.0], index=idx)
+    ep = core.drawdown_episodes(r)
+    assert len(ep) == 1
+    e = ep.iloc[0]
+    assert e["Peak"] == idx[2] and e["Trough"] == idx[3] and e["Depth"] == pytest.approx(-0.50)
+    assert e["Recovery"] == idx[6]                       # 1.1 x 0.5 x 1.2 x 2.0 = 1.32 >= 1.1
+    assert core.drawdown_episodes(pd.Series([np.nan] * 3, index=idx[:3])).empty
+
+
+def test_max_drawdown_counts_the_first_month():
+    """Review #8: a fall in the first month is a drawdown from the opening value of 1, as in the chart."""
+    idx = pd.date_range("2020-01-31", periods=3, freq="ME")
+    r = pd.Series([-0.10, 0.05, 0.02], index=idx)
+    rf = pd.Series(0.0, index=idx)
+    assert core.metrics(r, r * 0.5, rf)["Max drawdown"] == pytest.approx(-0.10)
+    assert core.extra_metrics(r, r * 0.5, rf)["Calmar ratio"] == pytest.approx(
+        core.metrics(r, r * 0.5, rf)["CAGR"] / 0.10)
+    assert core.drawdown_series(r.to_frame("x"))["x"].min() == pytest.approx(core.max_drawdown(r))
+
+
+def test_metrics_constant_advantage_is_not_the_benchmark(data):
+    """Review #13: a constant monthly edge has zero tracking error but is not the benchmark itself."""
+    b = data["returns"]["GDX"].dropna()
+    m = core.metrics(b + 0.001, b, data["rf"])
+    assert m["Alpha (ann.)"] == pytest.approx(0.012) and m["Beta"] == pytest.approx(1.0)
+    assert np.isnan(m["Information ratio"]) and m["Tracking error"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_metrics_without_shared_months():
+    """Review #32: no shared months gives NaN measures, not a crash."""
+    x = pd.Series([0.01, 0.02], index=pd.to_datetime(["2001-01-31", "2001-02-28"]))
+    y = pd.Series([0.01, 0.02], index=pd.to_datetime(["2002-01-31", "2002-02-28"]))
+    m = core.metrics(x, y, x * 0)
+    assert m["Months"] == 0 and all(np.isnan(m[k]) for k in core.METRIC_NAMES)
+    assert all(np.isnan(v) for v in core.extra_metrics(x, y, x * 0).values())
+    table = core.performance_table(pd.DataFrame({"s": x}), y, x * 0, extended=True)
+    assert list(table.index) == ["s"]
+
+
+def test_t_critical():
+    """Reviews #11 and #14: exact Student-t cut-offs."""
+    assert core.t_critical(12) == pytest.approx(2.228, abs=1e-3)               # 1Y window: not 1.96
+    assert core.t_critical(321, tests=720, two_sided=False) == pytest.approx(3.857, abs=1e-3)
+    assert np.isnan(core.t_critical(2))
+
+
+def test_write_off_outside_the_loaded_period():
+    """Review #31: a write-off dated after the loaded period adds no row."""
+    months = pd.date_range("2019-01-31", "2019-12-31", freq="ME")
+    mcap = pd.DataFrame(1e9, index=months, columns=core.UNIVERSE.index)
+    rets = pd.DataFrame(0.01, index=months, columns=core.UNIVERSE.index)
+    m2, r2 = core._finish(mcap, rets, months)
+    assert r2.index.equals(months) and m2.index.equals(months)
+
+
+def test_token_sent_only_to_github(monkeypatch):
+    """Review #33: the GitHub token never goes to another host, even one with 'github' in its address."""
+    sent = []
+
+    class Resp:
+        status_code, content = 200, b"a\n1\n"
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setenv("GITHUB_TOKEN", "secret-test-value")
+    monkeypatch.setattr(core.requests, "get", lambda url, headers, timeout: sent.append(headers) or Resp())
+    core._read_table("https://example.com/github/data.csv")
+    core._read_table("http://raw.githubusercontent.com/o/r/main/data.csv")      # not HTTPS
+    core._read_table("https://raw.githubusercontent.com/o/r/main/data.csv")
+    assert sent[0] == {} and sent[1] == {} and sent[2] == {"Authorization": "token secret-test-value"}
+
+
 def test_peer_fund_comparator(data, tmp_path):
     months = data["returns"].index
     csv = tmp_path / "peers.csv"

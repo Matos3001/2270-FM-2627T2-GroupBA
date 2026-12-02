@@ -145,7 +145,8 @@ assumptions, not complex throughout).
     in the sign-off page (claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb, db collection `responses`; 45 ticked). **Every
     item gets fixed; nothing is "low priority"** (user). **No work until the assumptions review is finished** (user,
     2026-12-01). Then, batch by batch, tests after each, commit only when the user says:
-    1. Calculation fixes, headline unchanged: #4 matched benchmark schedule in the M/A sensitivity; #8 drawdown and
+    1. **DONE and committed 2026-12-02:** calculation fixes, headline unchanged (8.4%, 0.46,
+       1.4% t 2.48, −33.5%); M/A alphas now 1.38% / 1.35%; Bonferroni bar 3.86. Was: #4 matched benchmark schedule in the M/A sensitivity; #8 drawdown and
        Calmar from the opening $1 (tile then matches the chart); #10 Konwave episodes; #11 exact t by window df;
        #12 "significance unavailable"; #13 equality test (no effect on any result); #14 exact-t Bonferroni (3.86);
        #31; #32; #33 exact-host token check; #47 every notebook cell executed.
@@ -220,7 +221,7 @@ GitHub-hosted file "as long as a TA can run your code on their Colab session".
 | `app.py` | Streamlit app; start from the repo root. Light/dark switch is live (CSS `light-dark()`; charts recoloured by `chart_css()`). |
 | `ASSUMPTIONS.md` | Assumptions review (Section 3). |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI agent (CLAUDE.md imports AGENTS.md). |
-| `tests/test_core.py`, `tests/test_notebook.py` | 62 tests: engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / t 2.48 / −33.5%). |
+| `tests/test_core.py`, `tests/test_notebook.py` | 70 tests (2026-12-02; the notebook test fails unless every cell ran once, in order): engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / t 2.48 / −33.5%). |
 | `morningstar/morningstar_monthly_v2.csv` | The data (xlsx git-ignored). |
 | `AI_USE_LOG.md`, `README.md`, `requirements*.txt`, `.streamlit/config.toml`, `design/` | Repo files. |
 
