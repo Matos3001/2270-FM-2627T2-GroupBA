@@ -96,7 +96,7 @@ assumptions, not complex throughout).
    checks around the core, the Yahoo replication as the no-licence route; data-table sample made dynamic.
 5. **When the export arrives:** merge (#25 check first), T-bill index vs ^IRX (#18), FTSE Gold Mines vs our GDX
    stand-in (#17), rewrite #7, Sons of Gwalia failure case if needed.
-6. **Yahoo review** (item 11) before finishing; then #22 loses its "provisional" mark.
+6. ~~Yahoo review~~ **DONE 2026-12-02** (item 11): #6/#7 fixed, #22 final.
 7. Then: report doc refresh, prospectus results pack, Sonnet HQ check (on standby), two-repo plan.
 8. **Review that all code is dynamic (user, 2026-12-02: "a good model won't be static").** Go through `core.py`,
    `build_notebook.py`, `app.py`, README and the docs for anything fixed by hand that should follow the data or the
@@ -187,7 +187,10 @@ assumptions, not complex throughout).
        (needs the export; git tag at submission). Was: Tools: #41 Python 3.12 image (user: yes); #42 `check_universe.py` keep/delete (user asked what it is); #43 delete
        the scratch script; #44; AI_USE_LOG row for the ChatGPT review.
     Not ticked yet: #8 (explained; awaiting the tick), #6 / #35 / #5 (answered as above).
-11. **Before finishing: review the whole Yahoo (API-only) part** (user, 2026-12-01): loaders, share counts (SEC/Yahoo
+11. **Yahoo review: DONE 2026-12-02** (`notes/yahoo-replication-check.md`). User accepted all three: targeted
+    share-count check (`_check_share_counts`: SEC counts 10x off recent counts rejected; Yahoo checked against past
+    information only) — fixes #6 and #7; back-filled early counts kept and disclosed (27% of Yahoo holdings, all
+    before Jul-2017); clean-window comparison from Jul-2017 in the notebook. #22 rewritten, final. Was: **Before finishing: review the whole Yahoo (API-only) part** (user, 2026-12-01): loaders, share counts (SEC/Yahoo
     cross-check, the Hecla 1,000x case, back-filled early counts), the replication's results and the notebook's
     wording about it. Starting point: `notes/yahoo-replication-check.md` and review items #6, #7 (#30, #46 done).
     **Includes the #6/#7 fix** (moved here 2026-12-02): `_drop_glitches` trusts SEC blindly (Hecla 1,000x) and looks

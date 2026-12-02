@@ -130,6 +130,27 @@ def test_split_adjusted_before_monthly_step():
     assert sec.index.tolist() == [pd.Timestamp("2020-06-30")] and sec.tolist() == [200.0]
 
 
+def test_share_count_check_rejects_units_errors():
+    """Review #6: an SEC count 1,000x too large (Hecla, 2024) is rejected; Yahoo's correct counts are kept."""
+    idx = pd.date_range("2024-01-31", periods=6, freq="ME")
+    yfs = pd.Series(626e6, index=idx)
+    sec = pd.Series([625e6, 626_290e6, 629_716e6], index=idx[[0, 2, 4]])
+    y_ok, s_ok = core._check_share_counts(yfs, sec)
+    assert y_ok.equals(yfs)                                    # every Yahoo month survives
+    assert s_ok.tolist() == [625e6]                            # the two bad filings are gone
+
+
+def test_share_count_check_uses_no_later_information():
+    """Review #7: before the first SEC filing, Yahoo counts are checked against their own past, not a later filing."""
+    idx = pd.date_range("2012-01-31", periods=8, freq="ME")
+    yfs = pd.Series([100e6] * 4 + [300e6] * 4, index=idx)     # a real tripling (a merger) in May
+    sec = pd.Series([300e6], index=idx[[6]])                   # first filing only in July
+    y_ok, _ = core._check_share_counts(yfs, sec)
+    assert set(idx[:4]) <= set(y_ok.index)                     # early months not judged by July's filing
+    glitch = pd.Series([100e6] * 3 + [5e6] + [100e6] * 3, index=idx[:7])
+    assert idx[3] not in core._check_share_counts(glitch, pd.Series(dtype=float))[0].index   # a one-month spike
+
+
 def test_yahoo_end_date_is_inclusive(monkeypatch):
     """Review #30: Yahoo's end is exclusive, so the model asks for one day more."""
     asked = {}

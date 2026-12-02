@@ -853,14 +853,17 @@ for label, start in [(f"{pd.Timestamp(START):%Y}", START), (f"{gdx_start:%b %Y} 
 show(pd.DataFrame(sub_rows).T, PERF_FMT, "The same strategy launched later (each run from scratch on the same data)",
      bold=lambda r: str(r).startswith("Strategy"))"""),
     md("""**API-only replication (Yahoo Finance, from 2010).** The same strategy built only from free APIs: prices and
-FX from `yfinance`, share counts from Yahoo and the SEC EDGAR API (dated by filing date, restated for splits; before
-a company's first known count, the earliest count is back-filled, a disclosed look-ahead), market cap = close ×
-shares. It starts in 2010 because earlier share counts and several ETFs are not available, and its universe is our
+FX from `yfinance`, share counts from Yahoo and the SEC EDGAR API (dated by filing date, restated for splits), market
+cap = close × shares. Each month's counts are checked with past information only: a Yahoo count must be within
+0.5-2 times the latest SEC count filed so far (or its own recent median before any filing), and an SEC count 10 times
+away from recent counts is rejected as a units error. Before a company's first known count, the earliest count is
+back-filled: a disclosed look-ahead, needed because Yahoo's share history starts only in 2015-17 for many companies. It starts in 2010 because earlier share counts and several ETFs are not available, and its universe is our
 own list of miners with Yahoo price history, so **it cannot hold miners that were acquired** (Goldcorp, Yamana,
 Kirkland Lake, Newcrest, Randgold, ...). Comparing it with the Morningstar run over the same months is a
 **data-source comparison, not a clean estimate of survivorship bias**: the gap mixes those missing companies, the
-back-filled share counts, and errors in the free data (for example, two 2024 SEC filings give Hecla Mining 1,000 times
-its real share count, which puts it in Yahoo's top 10 for three quarters)."""),
+back-filled share counts, and errors in the free data (early Yahoo market caps differ from Morningstar's by more than
+1.5 times in a large share of company-months, mostly for smaller companies). A second table therefore compares the two
+from the first rebalance at which no Yahoo holding rests on a back-filled count, where the free data are cleaner."""),
     code("""try:                                       # live download: skip, rather than stop the notebook, if Yahoo fails
     data_y = load_data(YAHOO_START, END, source="yahoo")
 except Exception as err:
@@ -886,6 +889,40 @@ if data_y is not None:
     show(only_ms.head(10).to_frame("Rebalances"), {"Rebalances": INT0},
          "Miners held only in the Morningstar run (acquired companies the free data lack, and companies the two "
          "sources rank differently), by number of rebalances", bold=None)
+
+    # The clean window: from the first rebalance after the last one that held a back-filled share count
+    bf = data_y["backfilled"]
+    dec = sorted(res_y["holdings"])
+    uses_bf = [any(bool(bf.loc[t, x]) for x in res_y["holdings"][t] if x in bf.columns) for t in dec]
+    n_bf = sum(bool(bf.loc[t, x]) for t in dec for x in res_y["holdings"][t] if x in bf.columns)
+    n_all = sum(len(res_y["holdings"][t]) for t in dec)
+    last_bf = max((i for i, u in enumerate(uses_bf) if u), default=-1)
+    if 0 <= last_bf < len(dec) - 4:
+        clean = dec[last_bf + 1] + pd.Timedelta(days=1)          # first return month of the clean window
+        d_y, d_m = from_date(data_y, clean), from_date(data, clean)
+        r_y, r_m = backtest(d_y)["returns"], backtest(d_m)["returns"]
+        cmp2 = pd.DataFrame({f"Morningstar (main data), from {clean:%b %Y}": r_m,
+                             f"Yahoo API-only, from {clean:%b %Y}": r_y}).dropna()
+        small(f"{n_bf} of the Yahoo run's {n_all} holdings ({n_bf / n_all:.0%}) rest on back-filled share counts, all "
+              f"before {clean:%b %Y}; from then on none do.")
+        show(performance_table(cmp2, benchmarks(d_m, cmp2.index)[PRIMARY_BENCH], d_m["rf"].reindex(cmp2.index)),
+             PERF_FMT, f"Morningstar against Yahoo API-only from {clean:%b %Y}, when no Yahoo holding rests on a "
+             "back-filled share count", bold=None)
+        # How much of this gap is the universe alone (survivorship): the Morningstar run restricted to the
+        # companies in the Yahoo list, everything else unchanged
+        ylist = list(UNIVERSE.index[UNIVERSE["yahoo"].astype(bool)])
+        res_m = backtest(d_m)
+        d_u = {**d_m, "mcap": d_m["mcap"].copy()}
+        d_u["mcap"][[c for c in d_u["mcap"].columns if c not in ylist]] = np.nan
+        cagr = lambda r: (1 + r.dropna()).prod() ** (12 / r.dropna().size) - 1
+        gap, univ = (cagr(r_y) - cagr(r_m)) * 100, (cagr(backtest(d_u)["returns"]) - cagr(r_m)) * 100
+        missing = pd.Series([x for h in res_m["holdings"].values() for x in h if x not in ylist]).value_counts()
+        names = ", ".join(uni.loc[x, "name"] for x in missing.index[:5])
+        small(f"<b>Survivorship.</b> Of the {gap:+.1f} pt a year between the two in this window, {univ:+.1f} pt comes "
+              f"from the universe alone: restricting the Morningstar run to the companies in the Yahoo list raises its "
+              f"return by that much. The Morningstar run holds companies the list lacks ({names}), mostly acquired since, "
+              f"so this step is close to a measure of survivorship bias for the period; the rest comes from differences "
+              f"in market caps and returns between the two sources.")
 fig, ax = plt.subplots(figsize=(10, 4))
 blues = [SEQUENTIAL[4], SEQUENTIAL[3], SEQUENTIAL[2]]
 for k, (label, r) in enumerate(runs.items()):

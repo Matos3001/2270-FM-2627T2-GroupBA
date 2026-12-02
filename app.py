@@ -995,7 +995,8 @@ with tab_meth:
   corrections, duplicate share lines, database errors) are listed in the code with their reasons. Market caps of a
   few companies start after their returns (e.g. Kinross from Dec-2003), and some large 2000-03 miners are missing.
 * **Yahoo API-only replication (2010 onward):** prices, share counts and FX from `yfinance` and the SEC EDGAR API;
-  market cap = split-adjusted close × latest known share count (early counts back-filled, a disclosed look-ahead).
+  market cap = split-adjusted close × latest known share count (each count checked with past information only; an SEC
+  count 10 times away from recent counts is rejected as a units error; early counts back-filled, a disclosed look-ahead).
   Miners acquired during the sample have no Yahoo history and can never be selected. Its gap to the Morningstar run
   mixes those missing companies, the back-filled share counts and errors in the free data, so it is a data-source
   comparison, not a clean estimate of survivorship bias.

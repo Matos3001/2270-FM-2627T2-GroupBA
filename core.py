@@ -412,21 +412,29 @@ def _split_adjust(s: pd.Series, splits: pd.Series) -> pd.Series:
     return s * factor
 
 
-def _drop_glitches(yfs: pd.Series, sec: pd.Series) -> pd.Series:
-    """Remove Yahoo counts that are implausible (e.g. Barrick at 54m instead of ~1.1bn).
+def _check_share_counts(yfs: pd.Series, sec: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Remove implausible monthly share counts, using only information available at each month-end.
 
-    With SEC filings available, a Yahoo value must be within 0.5x-2x of the latest
-    official count (or the first one, before any filing); otherwise it must be within
-    0.5x-2x of its own rolling median.
+    1. An SEC count 10x or more away from the latest earlier count of either source is rejected: a units
+       error in the filing (e.g. Hecla's 2024 filings at 1,000x its real count), not a real change.
+    2. A Yahoo count must be within 0.5x-2x of the latest SEC count filed so far, or, before any filing, of
+       Yahoo's own median over the past 7 months (e.g. Barrick at 54m instead of ~1.1bn is removed).
+    Returns the accepted (Yahoo, SEC) counts.
     """
-    if yfs.empty:
-        return yfs
     if not sec.empty:
-        ref = sec.reindex(yfs.index.union(sec.index)).sort_index().ffill().bfill().reindex(yfs.index)
+        hist = pd.concat([yfs, sec]).sort_index()
+        keep = [hist[hist.index < d].empty or 0.1 < v / hist[hist.index < d].iloc[-1] < 10
+                for d, v in sec.items()]
+        sec = sec[keep]
+    if yfs.empty:
+        return yfs, sec
+    trailing = yfs.rolling(7, min_periods=1).median()            # this month and the six before: no future
+    if sec.empty:
+        ref = trailing
     else:
-        ref = yfs.rolling(7, center=True, min_periods=1).median()
+        ref = sec.reindex(yfs.index.union(sec.index)).sort_index().ffill().reindex(yfs.index).fillna(trailing)
     ratio = yfs / ref
-    return yfs[(ratio > 0.5) & (ratio < 2.0)]
+    return yfs[(ratio > 0.5) & (ratio < 2.0)], sec
 
 
 def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START, end: str = END,
@@ -454,7 +462,7 @@ def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START
         if lp is not None and lp < stale:         # prices stopped early: later splits never applied
             splits = splits[splits.index <= lp]
         sec = _monthly_sec_shares(_shares_edgar(t), splits)
-        yfs = _drop_glitches(_monthly_yahoo_shares(_shares_yf(t, fetch_start, end), splits), sec)
+        yfs, sec = _check_share_counts(_monthly_yahoo_shares(_shares_yf(t, fetch_start, end), splits), sec)
         s = yfs.combine_first(sec).reindex(yfs.index.union(sec.index).union(months)).sort_index()
         known = s.ffill()
         backfilled = known.isna()

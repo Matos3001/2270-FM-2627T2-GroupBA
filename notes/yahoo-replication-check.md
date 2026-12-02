@@ -59,6 +59,79 @@ candidates, close price, share count and its source.
 - On average 7.5 of the 10 holdings are the same in both runs.
 - Both runs currently use the same risk-free rate (^IRX), so that is not part of the gap.
 
+## Full Yahoo review (tracker item 11, 2026-12-02)
+Yahoo and SEC answers were cached once so that each variant runs on identical inputs. Nothing in the code was
+changed; the variants below were run from a scratch script.
+
+**1. How reliable are the free market caps?** Yahoo market cap against Morningstar's, same company and month:
+
+| Year | 2010 | 2011 | 2012 | 2013 | 2014 | 2015 | 2016 | 2017 | 2018-24 | 2025-26 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Company-months off by more than 1.5x | 45% | 37% | 29% | 22% | 19% | 11% | 5% | 4% | 3-9% | under 1% |
+| Yahoo holdings resting on such a cap (of 40 a year) | 12 | 5 | 5 | 7 | 5 | 2 | 0 | 0 | 0-2 | 0 |
+| Yahoo holdings on back-filled share counts (of 40) | 28 | 28 | 25 | 24 | 24 | 22 | 21 | 5 | 0 | 0 |
+
+- The errors sit mostly in smaller companies: among the 15 largest companies, Yahoo's cap is within 1.5x of
+  Morningstar's in 95-100% of quarters. They matter because an inflated small company can enter the top 10 (e.g.
+  Alamos 2.7x too large in 2009-11, from a back-filled share count; Hecla 1,000x in 2023-24).
+- Yahoo's share-count history starts in 2010 for only 25 of the 69 companies in our list; 14 start in 2015 and 17
+  in 2017. Before that, back-filled counts are the only option.
+- Yahoo results also move slightly between downloads (alpha t-stat 2.16 in one run, 2.21 in another, same code),
+  because Yahoo revises its history.
+
+**2. Variants tried** (2010 - Oct 2026; Morningstar over the same months: CAGR 4.96%, alpha 0.6%, t 1.09):
+
+| Variant | CAGR | Alpha (t) | Holdings shared with Morningstar | Hecla held 2023-24 |
+|---|---|---|---|---|
+| A. Current code (Yahoo checked against SEC; back-filled early counts) | 5.79% | 1.41% (2.16) | 7.5 of 10 | 3 quarters |
+| B. Full point-in-time cross-check (proposed earlier) | 6.02% | 1.63% (2.34) | 7.0 | 0 |
+| C. No back-fill (a company has no market cap until its first known count) | 7.26% | 2.81% (3.10) | 6.1 | 3 |
+| D. B + C | 7.52% | 3.06% (3.25) | 5.6 | 0 |
+| E. Targeted fix: reject an SEC count 10x or more from the latest earlier count; check Yahoo only against past information | 5.75% | 1.37% (2.10) | as A | 0 |
+
+- **No back-fill (C, D) is not cleaner.** Without back-filled counts most companies cannot be ranked in 2010-16, so
+  the Yahoo universe shrinks and the result drifts further from Morningstar (alpha 2.8-3.1%, 6 of 10 holdings shared).
+- **The full point-in-time check (B, D) adds complexity and a new failure:** where a company's early Yahoo counts
+  are wrong and the SEC files rarely, it can lock onto the wrong level (Barrick at 3-5% of its true size in D).
+- **The targeted fix (E)** removes Hecla's units error and the look-ahead in the check, and changes the result by
+  0.04 pt a year.
+
+**3. A clean window exists.** From 2018 no Yahoo holding rests on a back-filled count. Over 2018 - Oct 2026:
+Yahoo CAGR 8.7-8.8%, alpha 0.8-0.9% (t 1.0-1.1); Morningstar 8.14%, alpha 0.34% (t 0.42).
+
+## Decisions and result (2026-12-02)
+The group lead accepted all three recommendations:
+1. **Share-count check: the targeted fix (E)** is now in `core._check_share_counts`, with tests for Hecla's units
+   error and for the old look-ahead (early Yahoo counts are no longer judged against a later SEC filing).
+2. **Back-filled early counts stay, disclosed**: the notebook prints the share of Yahoo holdings that rest on them.
+3. **A clean-window comparison** was added to the notebook, starting at the first rebalance after the last one that
+   held a back-filled count (read from the data: Jul 2017).
+
+Notebook run of 2026-12-02 (fresh Yahoo download): 2010 - Oct 2026 Yahoo CAGR 5.7%, alpha 1.4% (t 2.15) against
+Morningstar 5.0%, 0.6% (t 1.09); 27% of Yahoo holdings on back-filled counts, all before Jul 2017; from Jul 2017
+Yahoo 8.5%, alpha 0.8% (t 1.02) against Morningstar 8.0%, 0.4% (t 0.50). Assumption #22 rewritten and final.
+
+## What still differs in the clean window (Jul 2017 - Oct 2026)
+Built up one Yahoo ingredient at a time on the Morningstar run (same months, same benchmark and T-bill rate):
+
+| Step | CAGR | Alpha (t) | Step's effect |
+|---|---|---|---|
+| 1. Morningstar | 8.05% | 0.39% (0.50) | |
+| 2. + only companies in our Yahoo list can be selected | 8.42% | 0.69% (0.88) | +0.37 pt |
+| 3. + Yahoo market caps decide the ranking | 8.54% | 0.80% (1.02) | +0.12 pt |
+| 4. + Yahoo returns (prices, FX, ETFs) = the Yahoo run | 8.52% | 0.79% (1.02) | -0.02 pt |
+
+- **The universe is most of the gap (+0.37 pt a year).** Morningstar holds, in this window, companies the Yahoo list
+  lacks: Newcrest (26 quarters), Kirkland Lake (14), Goldcorp (8), Randgold (7) and Yamana (1), all acquired since,
+  plus Zijin Gold International (4 quarters from Dec 2025), a 2025 Hong Kong listing our static list does not include.
+  Excluding the acquired companies raised the return here, the usual direction of survivorship bias: in the clean
+  window this step is close to a survivorship estimate (about 0.4 pt a year), with one non-survivorship exception
+  (Zijin Gold International: the static list cannot know later listings; see work-plan step 8).
+- **Ranking adds +0.12 pt:** Yahoo and Morningstar market caps differ enough near the 10th place to swap a holding
+  now and then; 8.4 of 10 holdings are shared at every step.
+- **Returns are nearly identical:** same stock, same month, Yahoo minus Morningstar has a median absolute gap of
+  0.31 pt (dividend timing, month-end FX) and a mean of -0.008 pt a month; GDX +0.007, IEF +0.001 pt a month.
+
 ## Data excerpt (Hecla Mining, HL)
 | Month-end | Shares used (m) | Close ($) | Yahoo cap ($bn) | Morningstar cap ($bn) |
 |---|---|---|---|---|
