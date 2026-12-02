@@ -85,7 +85,10 @@ assumptions, not complex throughout).
 2. **ChatGPT-review fixes**, batches 1-6 in Section 4 item 10, plus the items the review added: "Treasuries held
    directly" sensitivity (#14); notebook wording for #39 (no market impact) and #40 (bond sleeve held directly).
    Tests after each batch; headline restated after batch 2.
-3. **Re-measure every figure in `ASSUMPTIONS.md`**, not only those marked "re-measure": several rows still quote the
+3. **DONE 2026-12-02: every `ASSUMPTIONS.md` figure re-measured** after the review fixes. Conclusions unchanged;
+   one claim corrected: at the 0.2% hard close a 4% position reached **1.1%** of the smallest holding's cap once
+   (Gabriel Resources, Mar-2002, after the delisting rule removed Homestake), not "never above ~1%"; the old
+   "0.21%-0.60%" range could not be reproduced. Was: Re-measure every figure in `ASSUMPTIONS.md`, not only those marked "re-measure": several rows still quote the
    older 0.15%-fee run (8.3% CAGR, t 2.36) — #2 (7.9% vs 8.3%, t 1.95 vs 2.36), #4, #8, #9-10, #13, #14 — and all
    move with the fixes; also Section 2 of this file and the notebook's Table 1 test.
 4. **Notebook additions** (user's "don't forget"): model-at-a-glance box, assumptions table from `ASSUMPTIONS.md`,
@@ -193,6 +196,8 @@ assumptions, not complex throughout).
     back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-02 **Capacity: hard close stays at 0.2%** of the developed-miner market value, after re-measurement showed
+  a 4% position reached 1.1% of the smallest holding once (Mar-2002) and stayed below 1% otherwise.
 - 2026-12-02 **Assumptions review finished** (all 23 agreed; sources checked). Risk-free for the main results = a
   Morningstar 3-month T-bill index (on the export list), Yahoo ^IRX only until then and in the Yahoo replication.
   **FTSE Gold Mines to be tested as the pre-2006 GDX stand-in** (supersedes the 2026-11-27 entry that kept the
