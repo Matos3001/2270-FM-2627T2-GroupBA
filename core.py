@@ -227,6 +227,33 @@ SERIES = {  # name: (light-mode colour, dark-mode colour, dash, width, short lab
 }
 SERIES_ORDER = list(SERIES)
 OTHER_SERIES = ("#898781", "#898781", "dash", 1.25, None)   # anything else: grey, never a new hue
+
+
+def log_ticks(lo: float, hi: float) -> list:
+    """Dollar ticks for a log-scale growth chart: the usual 0.25 ... 64 marks on long views; on a short
+    window where fewer than three of them would show, evenly spaced finer marks instead."""
+    coarse = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16, 32, 64]
+    inside = [v for v in coarse if lo <= v <= hi]
+    if len(inside) >= 3:
+        return inside
+    for step in (0.02, 0.05, 0.1, 0.2, 0.25, 0.5):
+        ticks = np.arange(np.ceil(lo / step - 1e-9) * step, hi + 1e-9, step)
+        if len(ticks) <= 6:
+            return [round(float(t), 2) for t in ticks]
+    return inside
+
+
+def spread_labels(ends: pd.Series, lo: float, hi: float, min_gap: float = 0.06) -> dict:
+    """Vertical positions for line-end labels so that none overlap: each label at its line's end value,
+    moved up just enough to stay at least min_gap x the axis height above the one below; if that pushes
+    labels above the top of the axis, all are moved down together. Values in axis units (log10 on a log axis)."""
+    gap = min_gap * ((hi - lo) or 1.0)
+    pos, prev = {}, -np.inf
+    for name, v in ends.sort_values().items():
+        pos[name] = max(float(v), prev + gap)
+        prev = pos[name]
+    shift = max(0.0, max(pos.values(), default=hi) - hi - gap)
+    return {k: v - shift for k, v in pos.items()}
 SEMANTIC = {"light": {"pos": "#006300", "neg": "#B42318", "neutral": "#52514E", "text": "#1B1B19",
                       "text2": "#52514E", "muted": "#6F6D66", "grid": "#ECEBE5", "axis": "#C3C2B7",
                       "border": "#E1E0D9", "surface": "#FFFFFF", "track": "#F0EFEC", "accent": "#1C5CAB"},
@@ -1018,7 +1045,8 @@ def backtest(data: dict, miner_weight: float = 0.40, n: int = 10, bond: str | di
     the T-bill rate that month, i.e. its value is treated as cash until the next rebalance.
 
     Returns: dict with monthly net returns, gross returns, turnover, costs, weights
-    (start-of-month, after any rebalance) and the miners held after each rebalance.
+    (start-of-month, after any rebalance) and the miners held after each rebalance (those with a
+    positive weight: none at a 0% miner share).
 
     Implementation: the data are converted to NumPy arrays once and the monthly loop
     works on arrays only (fast enough for parameter studies). Sums use np.nansum, which
@@ -1080,7 +1108,8 @@ def backtest(data: dict, miner_weight: float = 0.40, n: int = 10, bond: str | di
             turnover = float(np.nansum(trade))
             cost = float(np.nansum(trade * cost_rate))
             w = target
-            holdings[months[i]] = [eligible[j] for j in top_pos]
+            # held = a positive weight (at a 0% miner share the selected miners are not bought)
+            holdings[months[i]] = [eligible[j] for j in top_pos if target[j] > 0]
         r_next = r_all[i]
         gross = float(np.nansum(w * r_next))
         net = (1 - cost) * (1 + gross) * (1 - fee_pa / 12) - 1

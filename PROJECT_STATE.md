@@ -94,7 +94,15 @@ assumptions, not complex throughout).
    stand-in (#17), rewrite #7, Sons of Gwalia failure case if needed.
 6. **Yahoo review** (item 11) before finishing; then #22 loses its "provisional" mark.
 7. Then: report doc refresh, prospectus results pack, Sonnet HQ check (on standby), two-repo plan.
-8. **Before submission (added 2026-12-02):** AI_USE_LOG rows for all of this session's work (assumptions review,
+8. **Review that all code is dynamic (user, 2026-12-02: "a good model won't be static").** Go through `core.py`,
+   `build_notebook.py`, `app.py`, README and the docs for anything fixed by hand that should follow the data or the
+   settings: dates and periods written as text (e.g. the peer fund's start, "2000-2026", the last data month),
+   numbers quoted in prose instead of computed, lists that assume today's data (benchmark names, ETF launch dates,
+   regime boundaries), thresholds tied to one design (40% / N = 10), and labels that break when the data source,
+   end date or design change. Each finding: make it computed, or state why it is fixed (a design decision). Test
+   with a later end date, the Yahoo source and a custom design. Found so far: #17 holdings listed at 0% miners
+   (fixed in the engine 2026-12-02); the peer start "Dec-2003" (now read from the data).
+9. **Before submission (added 2026-12-02):** AI_USE_LOG rows for all of this session's work (assumptions review,
    review verification, Yahoo check, sign-off page, source checks — none logged yet; AGENTS rule 8); fill the
    notebook's `[group name]` / `[names]`; final fresh-Colab run (Tests 1 and 2 again) and app check after the last
    push; git tag of the submitted version (#34); graders invited to the app and repo; token revoked after grading.
@@ -154,8 +162,10 @@ assumptions, not complex throughout).
        only Homestake Dec-2001); #2 GDX stand-in keeps month-end weights, a missing return earns T-bill; #29
        benchmark mixes: a component's data gap earns T-bill (before it starts: blank). Headline restated: alpha
        1.5% (t 2.52), benchmark 6.88%, strategy 8.378%.
-    3. App: #9 Konwave on shared months (strategy 6.61% vs Konwave 9.00% over 276 months), #15-24 (#24 via
-       role="heading"), #26-28, #45.
+    3. **DONE 2026-12-02:** app fixes #9 (peer fund on shared months), #15-24, #26-28, #45, and #48 in the app (peer
+       start read from the data). #17 fixed in the engine (holdings = positive weights; the reference-engine test
+       states this one deliberate difference) and in the app. Chart helpers `log_ticks`, `spread_labels` moved to
+       core with tests.
     4. Data/Yahoo: **#6 checked 2026-12-01, see `notes/yahoo-replication-check.md`**: Pan American and Alamos are
        on Yahoo; each missed one quarter (Jun / Sep 2024) because Hecla's SEC share count is 1,000x too large in
        two 2024 filings and `_drop_glitches` trusts SEC over Yahoo (Hecla held 3 quarters wrongly). Fix to decide

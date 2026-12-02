@@ -141,8 +141,13 @@ PLOTLY_CONFIG = {"displaylogo": False, "toImageButtonOptions": {"format": "png",
                  "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d", "zoomIn2d", "zoomOut2d"]}
 
 
+ACTIVE_BENCH = core.PRIMARY_BENCH      # set once the page's benchmark is known (see below)
+
+
 def style(name: str) -> dict:
     light, dark, dash, width, short = core.SERIES.get(name, core.OTHER_SERIES)
+    if name == core.PRIMARY_BENCH and ACTIVE_BENCH != core.PRIMARY_BENCH:
+        short = "GDX/IEF mix"              # "Benchmark" only while it is the page's benchmark
     # color: for charts (light; recoloured by chart_css); css: for HTML (follows the theme live)
     return dict(color=light, css=ld(light, dark), dash=dash, width=width, short=short or name)
 
@@ -157,15 +162,23 @@ def add_series(fig, name, x, y, hover=".2f", prefix="", **kw):
 def end_labels(fig, frame: pd.DataFrame, log: bool = False):
     """Short labels at the right end of each line (identity does not rely on colour alone). On a log
     axis plotly places annotations in log10 units, so their y is converted (markers use data units)."""
-    last = frame.ffill().iloc[-1]
+    last = frame.ffill().iloc[-1].dropna()
+    # Labels whose lines end close together are spread apart (at least ~6% of the axis height), so none
+    # overlap; each marker stays on its line's true end value.
+    y = np.log10(last) if log else last
+    lo, hi = frame.min().min(), frame.max().max()
+    pos = core.spread_labels(y, np.log10(lo) if log else lo, np.log10(hi) if log else hi)
     for name, v in last.items():
         s = style(name)
-        fig.add_annotation(x=frame.index[-1], y=np.log10(v) if log else v,
+        fig.add_annotation(x=frame.index[-1], y=pos[name],
                            text=f"<b>{s['short']}</b>" if name == "Strategy" else s["short"],
                            xanchor="left", xshift=8, yanchor="middle", font=dict(color=C["text"], size=11))
         fig.add_trace(go.Scatter(x=[frame.index[-1]], y=[v], mode="markers", showlegend=False, hoverinfo="skip",
                                  cliponaxis=False, marker=dict(size=7 if name == "Strategy" else 5, color=s["color"])))
     fig.update_layout(margin=dict(r=110))
+
+
+log_ticks = core.log_ticks                 # chart helpers live in core (tested there)
 
 
 def show(fig, height=None):
@@ -203,7 +216,9 @@ def table_height(rows: int) -> int:
 
 
 def title_html(title, sub=None):
-    return f'<div class="ctitle">{esc(title)}</div>' + (f'<div class="csub">{esc(sub)}</div>' if sub else "")
+    # role="heading": screen readers list card titles as headings (a real <h3> would take the serif font)
+    return (f'<div class="ctitle" role="heading" aria-level="3">{esc(title)}</div>'
+            + (f'<div class="csub">{esc(sub)}</div>' if sub else ""))
 
 
 def card_title(title, sub=None):
@@ -212,12 +227,13 @@ def card_title(title, sub=None):
 
 
 def card_label(text):
-    st.html(f'<div class="clabel">{esc(text)}</div>')
+    st.html(f'<div class="clabel" role="heading" aria-level="4">{esc(text)}</div>')
 
 
 def html_table(styler, label=None):
     """A small table drawn as HTML (mockup style, no inner scrolling); reuses the Styler's formats."""
-    head = f'<div class="clabel" style="margin-bottom:8px">{esc(label)}</div>' if label else ""
+    head = (f'<div class="clabel" role="heading" aria-level="4" style="margin-bottom:8px">{esc(label)}</div>'
+            if label else "")
     table = styler.to_html(table_attributes='class="tbl"')
     st.html(f'{head}<div class="tscroll">{table}</div>')
 
@@ -281,9 +297,16 @@ def get_data(source):
     return core.load_data(core.START, core.END, source="morningstar", morningstar_files=core.MORNINGSTAR_FILES)
 
 
+def data_version(d) -> tuple:
+    """A fingerprint of the loaded data. The strategy and study caches are keyed to it, so when the data
+    are reloaded (daily, or after a revision) every result is recomputed from the same snapshot."""
+    r = d["returns"]
+    return (d.get("source"), str(r.index[-1]), r.shape, round(float(np.nansum(r.to_numpy())), 10))
+
+
 @st.cache_data(show_spinner=False, max_entries=50)
-def run(source, miner_weight, n, bond, freq, weighting, include_royalty, include_silver, markets, c_us, c_intl,
-        c_etf, fee):
+def run(source, version, miner_weight, n, bond, freq, weighting, include_royalty, include_silver, markets, c_us,
+        c_intl, c_etf, fee):
     return core.backtest(get_data(source), miner_weight=miner_weight, n=n, bond=bond, freq=freq,
                          weighting=weighting, include_royalty=include_royalty, include_silver=include_silver,
                          markets=markets, cost_us_bps=c_us, cost_intl_bps=c_intl, cost_etf_bps=c_etf, fee_pa=fee)
@@ -306,7 +329,16 @@ def reset_design():
         st.session_state[k] = v
 
 
-data = get_data(st.session_state["source"])
+try:
+    data = get_data(st.session_state["source"])
+except Exception as err:                       # e.g. a provider outage: keep the controls to recover
+    with st.sidebar:
+        st.radio("Data", list(SOURCES), format_func=SOURCES.get, key="source")
+        st.button("Reset to fund defaults", on_click=reset_design, width="stretch", icon=":material/restart_alt:")
+    st.error(f"The {SOURCES[st.session_state['source']]} data could not be loaded ({type(err).__name__}: {err}). "
+             "Choose the other data source in the sidebar, or reload the page in a minute.")
+    st.stop()
+version = data_version(data)
 uni = data.get("universe", core.UNIVERSE)      # candidate miners of the loaded data source
 bench_names = list(core.benchmarks(data, data["returns"].index[1:]).columns)
 etfs = list(core.BOND_ETFS)
@@ -364,8 +396,6 @@ with st.sidebar:
             fee_pct = st.number_input("Fund fee (% per year)", 0.0, 3.0, step=0.01, key="fee_custom")
         else:
             fee_pct = core.FEE_CLASSES[fee_class] * 100
-        fee_txt = (f"{fee_class.split('(')[1].rstrip(')')} (fund fee {fee_pct:.2f}%)" if fee_class != "Custom"
-                   else f"a {fee_pct:.2f}% fund fee")
         st.caption("Trading costs, bps of the amount traded (institutional all-in estimates)")
         c_us = st.number_input("US-listed shares", 0.0, 200.0, step=1.0, key="c_us")
         c_intl = st.number_input("Non-US shares (incl. FX)", 0.0, 200.0, step=1.0, key="c_intl")
@@ -383,7 +413,7 @@ with st.sidebar:
                "prospectus.")
 
 # ---------------------------------------------------------------- compute
-res = run(source, miner_pct / 100, n, bond, freq, weighting, include_royalty, include_silver, markets,
+res = run(source, version, miner_pct / 100, n, bond, freq, weighting, include_royalty, include_silver, markets,
           c_us, c_intl, c_etf, fee_pct / 100)
 strat_full = res["returns"]                        # the fund runs over the whole sample
 months_all = strat_full.index
@@ -425,14 +455,35 @@ series = series.loc[:, series.notna().sum() >= 12]   # a series with under a yea
 strat = series["Strategy"]
 bench_names = [c for c in series.columns if c != "Strategy"]
 if bench_choice not in bench_names:                  # e.g. the peer fund before it launched
-    st.caption(f"{bench_choice} has no data in this window: the {core.PRIMARY_BENCH} benchmark is used instead.")
-    bench_choice = core.PRIMARY_BENCH
+    k = int(series_full.loc[start:end, bench_choice].notna().sum()) if bench_choice in series_full else 0
+    why = ("has no data in this window" if k == 0 else
+           f"has only {k} of {len(win)} months in this window (at least 12 are needed)")
+    fallback = core.PRIMARY_BENCH if core.PRIMARY_BENCH in bench_names else next(iter(bench_names), None)
+    if fallback is None:
+        st.warning(f"{bench_choice} {why}, and no other benchmark has a year of data in this window: choose a "
+                   "longer period or another ending month.")
+        st.stop()
+    st.caption(f"{bench_choice} {why}: {fallback} is used instead.")
+    bench_choice = fallback
+ACTIVE_BENCH = bench_choice                            # labels: the GDX/IEF mix is "Benchmark" only when it is one
 rf = data["rf"].reindex(series.index)
 perf_all = core.performance_table(series, series[bench_choice], rf, extended=True)
 traded = res["turnover"].loc[start:end]
 if start == months_all[0]:
     traded = traded.iloc[1:]                         # the first month's initial purchase is not turnover
 to_year = traded.sum() / (len(win) / 12)
+# Fee label. A share class's all-in quote (e.g. 0.20%) assumes the fund design: 60% in IEF and its trading
+# costs. For any other design the page shows the modelled all-in cost instead: fund fee + the bond ETFs'
+# own fees on the bond sleeve + this window's trading costs.
+bond_fee = (1 - miner_pct / 100) * sum(core.ETF_EXPENSE.get(b, 0.0) * w for b, w in core.bond_sleeve(bond).items())
+trade_pa = res["cost"].loc[start:end].sum() / (len(win) / 12)
+fund_design = all(st.session_state[k] == v for k, v in DEFAULTS.items()
+                  if k not in ("b2", "share1", "fee_class", "fee_custom", "bench_choice", "source"))
+if fee_class != "Custom" and fund_design:
+    fee_txt = f"{fee_class.split('(')[1].rstrip(')')} (fund fee {fee_pct:.2f}%)"
+else:
+    fee_txt = (f"about {fee_pct / 100 + bond_fee + trade_pa:.2%} all-in (fund fee {fee_pct:.2f}% + bond ETF fees "
+               f"{bond_fee:.2%} + trading {trade_pa:.2%}, modelled)")
 
 chips = ['<span class="chip status">✓ Fund default design</span>' if is_default
          else '<span class="chip custom">Custom design · reset in the sidebar</span>',
@@ -496,13 +547,18 @@ with tab_over:
         for col in reversed(wealth.columns):          # Strategy drawn last, on top
             add_series(fig, col, wealth.index, wealth[col], hover=".2f", prefix="$")
         end_labels(fig, wealth, log=log)
-        gap = (ann["Strategy"] - ann[bench_choice]) * 100
+        # the gap is measured over the months both exist (a peer fund starts later)
+        pair = window[["Strategy", bench_choice]].dropna()
+        ann_pair = (1 + pair).prod() ** (12 / len(pair)) - 1
+        gap = (ann_pair["Strategy"] - ann_pair[bench_choice]) * 100
+        shared = (f" over the {len(pair)} months both exist ({pair.index[0]:%b %Y} – {pair.index[-1]:%b %Y})"
+                  if len(pair) < len(window) else "")
         title_slot.html(title_html(
-            f"The strategy compounded {fmt_pct(ann['Strategy'])} a year, {abs(gap):.1f} pt "
-            f"{'ahead of' if gap >= 0 else 'behind'} its benchmark",
+            f"The strategy compounded {fmt_pct(ann_pair['Strategy'])} a year, {abs(gap):.1f} pt "
+            f"{'ahead of' if gap >= 0 else 'behind'} its benchmark{shared}",
             f"Growth of $1, {'log' if log else 'linear'} scale · {wealth.index[0]:%b %Y} – "
             f"{wealth.index[-1]:%b %Y} · net of fees and trading costs"))
-        ticks = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16, 32, 64]
+        ticks = log_ticks(float(wealth.min().min()), float(wealth.max().max()))
         fig.update_layout(showlegend=False, margin=dict(t=10, b=8),
                           xaxis=dict(range=[wealth.index[0], wealth.index[-1]],
                                      **(dict(dtick="M60", tick0="2000-01-01", tickformat="%Y")
@@ -531,11 +587,13 @@ with tab_over:
         with st.container(border=True, key="card_facts"):
             st.html(f'<div class="clabel" style="margin-bottom:10px">Fund facts</div><dl class="facts">{rows}</dl>')
         with st.container(border=True, key="card_trailing"):
-            # trailing periods count back from the ending month, over the whole history up to it
-            tr = core.trailing_returns(series_full.loc[:end, ["Strategy", bench_choice]], end).T
+            # trailing periods count back from the ending month, over the months both series exist (the
+            # whole history for the default benchmark; from its first month for a peer fund)
+            pair_full = series_full.loc[:end, ["Strategy", bench_choice]].dropna()
+            tr = core.trailing_returns(pair_full, end).T
             tr.columns = ["Strategy", "Bmk"]
             tr["Diff."] = (tr["Strategy"] - tr["Bmk"]) * 100
-            tr = tr.rename(index={"ITD": f"Since {months_all[0]:%b %Y}"})
+            tr = tr.rename(index={"ITD": f"Since {pair_full.index[0]:%b %Y}"})
             tr.index.name = None
             html_table(tr.style.format({"Strategy": "{:.1%}", "Bmk": "{:.1%}", "Diff.": "{:+.1f}"}, na_rep="–")
                        .map(lambda v: f"color:var(--{'pos' if v > 0 else 'neg'})" if pd.notna(v) and v != 0 else "",
@@ -549,22 +607,32 @@ with tab_over:
 with tab_ret:
     card_title(f"Trailing returns to {end:%d %b %Y}")
     tr_all = core.trailing_returns(series_full.loc[:end, visible], end)   # counted back from the ending month
-    tr_all.loc["Strategy − benchmark (pt)"] = (tr_all.loc["Strategy"] - tr_all.loc[bench_choice]) * 100
+    # the difference row compares like with like: both series over the months both exist
+    tr_pair = core.trailing_returns(series_full.loc[:end, ["Strategy", bench_choice]].dropna(), end)
+    tr_all.loc["Strategy − benchmark (pt)"] = (tr_pair.loc["Strategy"] - tr_pair.loc[bench_choice]) * 100
     tr_all.index = [style(i)["short"] if i in core.SERIES else i for i in tr_all.index]
     fmt_rows = {i: "{:.1%}" for i in tr_all.index[:-1]}
     st.dataframe(tr_all.style.format(lambda v: "–" if pd.isna(v) else f"{v:.1%}", subset=pd.IndexSlice[tr_all.index[:-1], :])
                  .format(lambda v: "–" if pd.isna(v) else f"{v:+.1f}", subset=pd.IndexSlice[tr_all.index[-1:], :])
                  .apply(bold_strategy, axis=1),
                  width="stretch", height=table_height(len(tr_all)))
-    st.caption("YTD and 1Y are cumulative; 3Y, 5Y, 10Y and ITD (inception to date) are annualized. Add series with "
-               "'Compare with' on the Overview tab.")
+    st.caption("YTD and 1Y are cumulative; 3Y, 5Y, 10Y and ITD (inception to date) are annualized; ITD runs from each "
+               "series' own first month, and the difference row uses only the months both series exist. Add series "
+               "with 'Compare with' on the Overview tab.")
 
     card_title("Calendar-year returns")
     cal_all = core.calendar_returns(series)
     cal_all.index = cal_all.index.astype(str)
     cal_all.index.name = "Year"
+    # differences and the win count use only the months both series exist, so a year where the peer fund
+    # has two months is not set against the strategy's full year
+    pair_win = series[["Strategy", bench_choice]].dropna()
+    cal_pair = core.calendar_returns(pair_win)
+    cal_pair.index = cal_pair.index.astype(str)
+    months_per_year = pair_win.groupby(pair_win.index.year).size()
+    months_per_year.index = months_per_year.index.astype(str)
     cal = cal_all[["Strategy", bench_choice]].copy()
-    cal["Diff. (pt)"] = (cal["Strategy"] - cal[bench_choice]) * 100
+    cal["Diff. (pt)"] = ((cal_pair["Strategy"] - cal_pair[bench_choice]) * 100).reindex(cal.index)
     for x in visible[2:]:
         cal[x] = cal_all[x]
     cal = cal.rename(columns={c: style(c)["short"] for c in cal.columns if c in core.SERIES}).iloc[::-1]
@@ -574,14 +642,13 @@ with tab_ret:
                  .map(lambda v: div_fill(v, 0.4), subset=pct_cols)
                  .map(lambda v: div_fill(v, 10), subset=["Diff. (pt)"]),
                  width="stretch", height=min(table_height(len(cal)), 720))
-    excess = cal_all["Strategy"] - cal_all[bench_choice]
+    excess = cal_pair["Strategy"] - cal_pair[bench_choice]
     ahead = int((excess > 0).sum())
     fig = go.Figure(go.Bar(x=excess.index, y=excess, hovertemplate="%{x}: %{y:+.1%}<extra></extra>",
                            marker_color=[style("Strategy")["color"] if v >= 0 else core.DIVERGING[0]
                                          for v in excess]))
-    part = [y for y, partial in ((excess.index[0], start.month != 1), (excess.index[-1], end.month != 12)) if partial]
-    part_txt = ("; " + " and ".join(dict.fromkeys(part)) + (" are part-years" if len(set(part)) > 1
-                                                            else " is a part-year")) if part else ""
+    part = [y for y in excess.index if months_per_year.get(y, 12) < 12]
+    part_txt = ("; " + " and ".join(part) + (" are part-years" if len(part) > 1 else " is a part-year")) if part else ""
     fig.update_layout(title=dict(text=f"The strategy beat its benchmark in {ahead} of {len(excess)} calendar years",
                                  subtitle=dict(text=f"Strategy minus {bench_choice}, calendar-year return "
                                                     f"(blue = ahead, ochre = behind{part_txt})")),
@@ -662,8 +729,8 @@ with tab_cmp:
     with st.popover("Change axes"):
         x_m = st.selectbox("X axis", numeric, index=numeric.index("Ann. volatility"))
         y_m = st.selectbox("Y axis", numeric, index=numeric.index("CAGR"))
-    sc = perf_all.loc[visible, [x_m, y_m]]
-    fig = go.Figure()
+    sc = perf_all.loc[visible]                     # one row per series; x and y read as single numbers below,
+    fig = go.Figure()                              # so the same metric on both axes also works
     bx, by = perf_all.loc[bench_choice, x_m], perf_all.loc[bench_choice, y_m]
     fig.add_vline(x=bx, line=dict(color=C["axis"], dash="dot", width=1))
     fig.add_hline(y=by, line=dict(color=C["axis"], dash="dot", width=1))
@@ -683,21 +750,37 @@ with tab_cmp:
 with tab_port:
     # rebalances whose holdings earn returns inside the window: decided from the month-end before its
     # first month up to (not including) its ending month
-    win_holdings = {d: h for d, h in res["holdings"].items() if start - pd.offsets.MonthEnd(1) <= d < end}
+    # Plus the portfolio carried into the window: the last rebalance before its first decision date
+    # (its holdings earn the window's first months). Only positive positions count as held.
+    first_dec = start - pd.offsets.MonthEnd(1)
+    win_holdings = {d: h for d, h in res["holdings"].items() if first_dec <= d < end}
+    before = [d for d in res["holdings"] if d < first_dec]
+    carried = max(before) if before else None
+    if carried is not None:
+        win_holdings = {carried: res["holdings"][carried], **win_holdings}
+    W = res["weights"]
+
+    def positive(d, names):                       # held = a positive weight in the month after decision d
+        after = W.loc[W.index > d]
+        return [t for t in names if len(after) and after.iloc[0].get(t, 0) > 0]
+    win_holdings = {d: positive(d, h) for d, h in win_holdings.items()}
     last = max(win_holdings)
     held = win_holdings[last]
-    w_after = res["weights"].loc[res["weights"].index > last].iloc[0]
+    w_after = W.loc[W.index > last].iloc[0]
     left, right = st.columns([3, 2], gap="medium")
     with left:
-        card_title(f"Holdings after the last rebalance ({last:%b %Y})")
-        hold = pd.DataFrame({"Company": [uni.loc[t, "name"] for t in held],
-                             "HQ": [uni.loc[t, "country"] for t in held],
-                             "Market cap": [data["mcap"].loc[last, t] / 1e9 for t in held],
-                             "Weight": [w_after[t] for t in held]})
-        st.dataframe(hold, hide_index=True, width="stretch", height=table_height(len(hold)), column_config={
-            "Market cap": st.column_config.NumberColumn(format="$%.1fbn"),
-            "Weight": st.column_config.ProgressColumn(min_value=0, max_value=max(0.15, hold["Weight"].max()),
-                                                      format="percent")})
+        card_title(f"Miner holdings after the last rebalance ({last:%b %Y})")
+        if held:
+            hold = pd.DataFrame({"Company": [uni.loc[t, "name"] for t in held],
+                                 "HQ": [uni.loc[t, "country"] for t in held],
+                                 "Market cap": [data["mcap"].loc[last, t] / 1e9 for t in held],
+                                 "Weight": [w_after[t] for t in held]})
+            st.dataframe(hold, hide_index=True, width="stretch", height=table_height(len(hold)), column_config={
+                "Market cap": st.column_config.NumberColumn(format="$%.1fbn"),
+                "Weight": st.column_config.ProgressColumn(min_value=0, max_value=max(0.15, hold["Weight"].max()),
+                                                          format="percent")})
+        else:
+            st.info(f"No miners are held: the miner share is {miner_pct}%. The whole fund is in {bond_txt}.")
     with right:
         card_title("Turnover and costs")
         yrs = len(win) / 12
@@ -706,21 +789,32 @@ with tab_port:
         st.caption("Turnover = buys + sells at each rebalance (all assets incl. the bond ETF), after weights drift "
                    "with returns. One-way turnover is about half.")
     card_title("Miners held over time")
-    hm = pd.DataFrame({t: pd.Series(1, index=h) for t, h in win_holdings.items()}).T.fillna(0)
-    first_in = hm.apply(lambda c: c[c > 0].index.min())
-    hm = hm[first_in.sort_values().index]           # in order of first entry, so the history reads down
-    names = [uni.loc[t, "name"] for t in hm.columns]
-    fig = go.Figure(go.Heatmap(z=hm.T.values, x=hm.index, y=names, showscale=False, xgap=1, ygap=2,
-                               # heatmaps are drawn as an image (no CSS recolouring): a translucent
-                               # grey track reads on both light and dark pages
-                               colorscale=[[0, "rgba(137,135,129,0.16)"], [1, style("Strategy")["color"]]],
-                               hovertemplate="%{y} · %{x|%b %Y}<extra></extra>"))
-    fig.update_layout(title=dict(text=f"{hm.shape[1]} miners were held at some point, {start:%b %Y} – {end:%b %Y}",
-                                 subtitle=dict(text="Holdings after each rebalance, in order of first entry")),
-                      hovermode="closest", margin=dict(t=70))
-    fig.update_xaxes(showgrid=False, **(dict(dtick="M60", tickformat="%Y") if len(win) > 120 else {}))
-    fig.update_yaxes(showgrid=False, autorange="reversed", tickfont=dict(size=10))
-    show(fig, height=18 * hm.shape[1] + 120)
+    if not any(win_holdings.values()):
+        st.caption("No miners were held in this window.")
+    else:
+        hm = pd.DataFrame({t: pd.Series(1, index=h, dtype=float) for t, h in win_holdings.items()}).T.fillna(0)
+        first_in = hm.apply(lambda c: c[c > 0].index.min())
+        hm = hm[first_in.sort_values().index]       # in order of first entry, so the history reads down
+        names = [uni.loc[t, "name"] for t in hm.columns]
+        status = np.where(hm.T.values > 0, "held", "not held").astype(object)   # tooltips say it, not only colour
+        if carried is not None:
+            status[:, list(hm.index).index(carried)] = np.where(hm.T.values[:, list(hm.index).index(carried)] > 0,
+                                                                 "held (carried into the window)", "not held")
+        fig = go.Figure(go.Heatmap(z=hm.T.values, x=hm.index, y=names, customdata=status, showscale=False,
+                                   xgap=1, ygap=2,
+                                   # heatmaps are drawn as an image (no CSS recolouring): a translucent
+                                   # grey track reads on both light and dark pages
+                                   colorscale=[[0, "rgba(137,135,129,0.16)"], [1, style("Strategy")["color"]]],
+                                   hovertemplate="%{y} · rebalance %{x|%b %Y} · %{customdata}<extra></extra>"))
+        sub = "Holdings after each rebalance, in order of first entry"
+        if carried is not None:
+            sub += f"; the first column ({carried:%b %Y}) is the portfolio carried into the window"
+        fig.update_layout(title=dict(text=f"{hm.shape[1]} miners were held at some point, {start:%b %Y} – {end:%b %Y}",
+                                     subtitle=dict(text=sub)),
+                          hovermode="closest", margin=dict(t=70))
+        fig.update_xaxes(showgrid=False, **(dict(dtick="M60", tickformat="%Y") if len(win) > 120 else {}))
+        fig.update_yaxes(showgrid=False, autorange="reversed", tickfont=dict(size=10))
+        show(fig, height=18 * hm.shape[1] + 120)
 
 # ---------------------------------------------------------------- design research
 GRID_DIMS = {"miner_weight": "Miner share", "n": "N (miners held)", "weighting": "Weighting",
@@ -739,17 +833,19 @@ def lab(v):
 
 
 @st.cache_data(show_spinner=False)
-def study(source, bond, freq, c_us, c_intl, c_etf, fee, benchmark):
+def study(source, version, bond, freq, c_us, c_intl, c_etf, fee, benchmark):
     return core.param_study(get_data(source), bond=bond, freq=freq, cost_us_bps=c_us, cost_intl_bps=c_intl,
                             cost_etf_bps=c_etf, fee_pa=fee, benchmark=benchmark)
 
 
 # The study's alpha and t-stat use the sidebar's benchmark (not the window fallback above). A peer
-# fund starts in Dec-2003, too late for the study's periods, so GDX (the closest passive gold-equity
+# fund's data start in Nov-2003 (read from the data), too late for the study's periods, so GDX (the closest passive gold-equity
 # series) stands in for it (group decision).
 GDX_NAME = next(c for c in series_full.columns if c.startswith("GDX"))
 study_bench = st.session_state["bench_choice"]
+peer_start = None
 if study_bench in core.COMPARATORS.values():
+    peer_start = series_full[study_bench].first_valid_index() if study_bench in series_full else None
     study_bench = GDX_NAME
 
 
@@ -769,7 +865,9 @@ with tab_study:
                     f"{y_split + 1}–{months_all[-1]:%Y}"
                     + (f" and on {months_all[0]:%Y}–{y_in0 - 1}" if has_pre else "")
                     + f". Alpha and its t-stat are measured against **{study_bench}**"
-                    + (" (the peer fund starts in Dec-2003, too late for these periods, so GDX is used instead)"
+                    + ((" (the peer fund's data start in " + (f"{peer_start:%b %Y}" if peer_start is not None
+                                                              else "a later year")
+                        + ", too late for these periods, so GDX is used instead)")
                        if study_bench != st.session_state["bench_choice"] else "")
                     + "; the other measures don't depend on the benchmark. The bond, rebalancing, cost, fee and "
                     "benchmark settings come from the sidebar; the Period and Ending controls at the top do not "
@@ -786,7 +884,7 @@ with tab_study:
             st.rerun()
     else:
         with st.spinner("Running 720 backtests (about 20-40 s)..."):
-            ps = study(source, bond, freq, c_us, c_intl, c_etf, fee_pct / 100, study_bench)
+            ps = study(source, version, bond, freq, c_us, c_intl, c_etf, fee_pct / 100, study_bench)
         cur = {"miner_weight": miner_pct / 100, "n": n, "weighting": weighting, "markets": markets,
                "include_silver": include_silver, "include_royalty": include_royalty}
         dims = list(GRID_DIMS)
@@ -818,15 +916,24 @@ with tab_study:
         fig = px.imshow(piv.values, x=xs, y=ys, text_auto=fmt_p, aspect="auto",
                         color_continuous_scale=core.SEQUENTIAL,
                         labels={"x": GRID_DIMS[x_dim], "y": GRID_DIMS[y_dim], "color": metric_name})
-        cx, cy = lab(min(piv.columns, key=lambda v: abs(v - cur[x_dim])) if x_dim in ("miner_weight", "n")
-                     else cur[x_dim]), \
-            lab(min(piv.index, key=lambda v: abs(v - cur[y_dim])) if y_dim in ("miner_weight", "n") else cur[y_dim])
-        if cx in xs and cy in ys and all(fixed_vals[d] == cur[d] or d in ("miner_weight", "n") for d in others):
+        # Outline: the sidebar's design, only when every held setting is that design's. N and the miner share
+        # can be off the tested grid (e.g. N = 11): then the nearest tested design is outlined, and said so.
+        def nearest(d):
+            vals = sorted(ps[d].unique().tolist())
+            return min(vals, key=lambda v: abs(v - cur[d])) if d in ("miner_weight", "n") else cur[d]
+        on_grid = all(np.isclose(nearest(d), cur[d]) if d in ("miner_weight", "n") else True for d in dims)
+        held_match = all(fixed_vals[d] == nearest(d) for d in others)
+        cx, cy = lab(nearest(x_dim)), lab(nearest(y_dim))
+        if held_match and cx in xs and cy in ys:
             i, j = ys.index(cy), xs.index(cx)
             fig.add_shape(type="rect", x0=j - 0.5, x1=j + 0.5, y0=i - 0.5, y1=i + 0.5,
                           line=dict(color=C["text"], width=2.5))
+            outline_txt = ("outlined: the design set in the sidebar" if on_grid
+                           else "outlined: the nearest tested design to the sidebar's")
+        else:
+            outline_txt = "no outline: the held settings differ from the sidebar's design"
         fig.update_layout(title=dict(text=f"{metric_name}, {period_name.lower()}",
-                                     subtitle=dict(text="Darker = higher · outlined: the design set in the sidebar")),
+                                     subtitle=dict(text=f"Darker = higher · {outline_txt}")),
                           hovermode="closest")
         fig.update_xaxes(type="category", showgrid=False)   # N = 5, 8, 10 ... are categories, not a scale
         fig.update_yaxes(type="category", showgrid=False)

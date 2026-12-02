@@ -239,6 +239,23 @@ def test_token_sent_only_to_github(monkeypatch):
     assert sent[0] == {} and sent[1] == {} and sent[2] == {"Authorization": "token secret-test-value"}
 
 
+def test_log_ticks():
+    """Review #22: long views keep the usual marks; a short window gets finer ones (not just '$1')."""
+    assert core.log_ticks(0.8, 20) == [1, 1.5, 2, 4, 8, 16]
+    short = core.log_ticks(0.98, 1.26)
+    assert 3 <= len(short) <= 6 and short[0] >= 0.98 and short[-1] <= 1.26
+
+
+def test_spread_labels():
+    """Review #21: end labels of lines that finish close together are spread apart, in order."""
+    ends = pd.Series({"a": 1.00, "b": 1.01, "c": 1.02, "d": 2.0})
+    pos = core.spread_labels(ends, 0.0, 2.0)                  # gap = 6% of 2.0 = 0.12
+    ordered = sorted(pos.values())
+    assert all(b - a >= 0.12 - 1e-12 for a, b in zip(ordered, ordered[1:]))
+    assert pos["a"] == pytest.approx(1.0) and pos["a"] < pos["b"] < pos["c"]
+    assert max(pos.values()) <= 2.0 + 0.12                    # stays within the axis (plus one gap)
+
+
 def test_peer_fund_comparator(data, tmp_path):
     months = data["returns"].index
     csv = tmp_path / "peers.csv"
@@ -394,8 +411,18 @@ def test_fast_backtest_matches_reference(kw, fixture, request):
     for k in ["returns", "gross", "turnover", "cost"]:
         pd.testing.assert_series_equal(new[k], ref[k], check_exact=True)
     pd.testing.assert_frame_equal(new["weights"], ref["weights"], check_exact=True)
-    assert new["holdings"] == ref["holdings"]
+    # One deliberate difference (review #17): the original engine listed the selected miners as "holdings"
+    # even at a 0% miner share; the current engine lists only miners with a positive weight (none at 0%).
+    expected = ({t: [] for t in ref["holdings"]} if kw.get("miner_weight", 0.4) == 0 else ref["holdings"])
+    assert new["holdings"] == expected
     assert list(new["holdings"]) == list(ref["holdings"])
+
+
+def test_no_holdings_at_zero_miner_share(data):
+    """Review #17: at a 0% miner share no miner is held, and the fund is all bonds."""
+    res = core.backtest(data, miner_weight=0.0)
+    assert res["holdings"] and all(h == [] for h in res["holdings"].values())
+    assert res["weights"][[c for c in res["weights"].columns if c in core.UNIVERSE.index]].to_numpy().sum() == 0
 
 
 def test_fast_backtest_covers_hq_move(data_with_gaps):
