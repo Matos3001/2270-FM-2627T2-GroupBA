@@ -22,6 +22,16 @@ def test_every_code_cell_executed_in_order():
     assert counts == list(range(1, len(counts) + 1)), "cells were not run once, top to bottom, in one session"
 
 
+def test_assumptions_table_matches_assumptions_md():
+    """The notebook's assumptions table is the 'In short' column of ASSUMPTIONS.md (rebuild after editing it)."""
+    text = (ROOT / "ASSUMPTIONS.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| ([0-9]+(?:-[0-9]+)?) \| ([^|]+) \| ([^|]+) \|", text, flags=re.M)
+    assert len(rows) >= 20
+    markdown = " ".join("".join(c["source"]) for c in NB["cells"] if c["cell_type"] == "markdown")
+    for n, area, short in rows:
+        assert f"| {n} | {area.strip()} | {short.strip()} |" in markdown, f"assumption {n}: run build_notebook.py"
+
+
 def test_code_cells_compile():
     for c in CODE:
         ast.parse("".join(c["source"]))

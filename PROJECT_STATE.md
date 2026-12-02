@@ -91,8 +91,9 @@ assumptions, not complex throughout).
    "0.21%-0.60%" range could not be reproduced. Was: Re-measure every figure in `ASSUMPTIONS.md`, not only those marked "re-measure": several rows still quote the
    older 0.15%-fee run (8.3% CAGR, t 2.36) — #2 (7.9% vs 8.3%, t 1.95 vs 2.36), #4, #8, #9-10, #13, #14 — and all
    move with the fixes; also Section 2 of this file and the notebook's Table 1 test.
-4. **Notebook additions** (user's "don't forget"): model-at-a-glance box, assumptions table from `ASSUMPTIONS.md`,
-   robustness framing. After the fixes, so the numbers are final.
+4. **DONE 2026-12-02: notebook additions** — "Model at a glance" table in the title cell; new Section 4 "Model
+   assumptions" generated from the new "In short" column of `ASSUMPTIONS.md` (sync test); Sections 10-12 framed as
+   checks around the core, the Yahoo replication as the no-licence route; data-table sample made dynamic.
 5. **When the export arrives:** merge (#25 check first), T-bill index vs ^IRX (#18), FTSE Gold Mines vs our GDX
    stand-in (#17), rewrite #7, Sons of Gwalia failure case if needed.
 6. **Yahoo review** (item 11) before finishing; then #22 loses its "provisional" mark.
@@ -267,10 +268,12 @@ cap-weighted GDX. Risk-free: Yahoo `^IRX` (no T-bill index in the export yet). C
 repo via `REPO_RAW_URL` + the `GITHUB_TOKEN` secret; locally the file is read from disk.
 
 ## 9. Notebook structure (sections numbered from `ORDER` in `build_notebook.py`)
-1 Setup · 2 Strategy and data code · 3 Key results (Table 1, data note, costs and fees) · 4 Portfolio (membership,
-current holdings, concentration) · 5 Cumulative performance · 6 Performance measures · 7 Returns by regime ·
-8 Drawdowns, turnover, costs · 9 Robustness · 10 Parameter study · 11 Data and checks (incl. Yahoo replication) ·
-12 Interactive app. Helpers: `table()`/`show()` (numbered tables), `finding()` (computed one-line results). Placeholders
+Title cell with a "Model at a glance" table · 1 Setup · 2 Strategy and data code · 3 Key results (Table 1, data
+note, costs and fees) · 4 Model assumptions (one line each, generated from the "In short" column of
+`ASSUMPTIONS.md`; a test keeps them equal) · 5 Portfolio (membership, current holdings, concentration) ·
+6 Cumulative performance · 7 Performance measures · 8 Returns by regime · 9 Drawdowns, turnover, costs ·
+10 Robustness · 11 Parameter study · 12 Data and checks (incl. Yahoo replication) · 13 Interactive app.
+Sections 10-12 are framed as checks around the simple core (added 2026-12-02). Helpers: `table()`/`show()` (numbered tables), `finding()` (computed one-line results). Placeholders
 `[group name]`, `[names]` in the title cell.
 
 ## 10. Working rules and lessons (for the next session)

@@ -4,6 +4,7 @@ The notebook must run on its own in a fresh Colab session (no extra files), whil
 Streamlit app imports core.py. Generating the notebook from core.py keeps the two
 identical. Run:  python build_notebook.py
 """
+import re
 from pathlib import Path
 
 import nbformat as nbf
@@ -11,13 +12,29 @@ import nbformat as nbf
 HERE = Path(__file__).parent
 core_src = (HERE / "core.py").read_text(encoding="utf-8")
 
+
+def assumptions_rows() -> list[tuple[str, str, str]]:
+    """(#, area, in short) for every row of ASSUMPTIONS.md, read at build time so the notebook's assumptions
+    table always matches the agreed document (a test checks this)."""
+    rows = []
+    for line in (HERE / "ASSUMPTIONS.md").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\| ([0-9]+(?:-[0-9]+)?) \| ([^|]+) \| ([^|]+) \|", line)
+        if m:
+            rows.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
+    return rows
+
+
+ASSUMPTIONS_TABLE = "| # | Area | In short |\n|---|---|---|\n" + "\n".join(
+    f"| {n} | {area} | {short} |" for n, area, short in assumptions_rows())
+
 APP_URL = "https://goldminers.streamlit.app/"   # private: graders are invited by email
 REPO_URL = "https://github.com/Matos3001/2270-FM-2627T2-GroupBA"   # private: graders get access with the submission
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 
 # Section numbers come from this one list, so inserting a section renumbers every heading and cross-reference.
-ORDER = ["setup", "code", "key", "portfolio", "growth", "perf", "regime", "risk", "robust", "study", "checks", "app"]
+ORDER = ["setup", "code", "key", "assumptions", "portfolio", "growth", "perf", "regime", "risk", "robust", "study",
+         "checks", "app"]
 NUM = {k: i + 1 for i, k in enumerate(ORDER)}
 
 
@@ -35,11 +52,18 @@ cells = [
 
 Moodle group: *[group name]* · Members: *[names]*
 
-**Strategy.** Each quarter-end, hold the **10 largest gold and silver miners (GDX-style universe) headquartered in
-developed markets** (equal weight, 40% of capital in total) and an **iShares 7-10 Year Treasury ETF (IEF)** for the
-other 60%. Rebalanced quarterly. Net of all costs: 0.20% a year all-in for the institutional share class (fund fee,
-the bond ETF's own fee and trading costs). Sample
-**February 2000 to October 2026**, monthly returns in USD.
+**Model at a glance**
+
+| | |
+|---|---|
+| **Strategy** | Each calendar quarter-end, the **10 largest gold and silver miners headquartered in developed markets**, equal weight, 40% of capital; **7-10 year US Treasuries** (IEF in the backtest) for the other 60% |
+| **Benchmark** | 40% GDX / 60% IEF: the same two exposures held passively ({ref("assumptions")}, #21) |
+| **Data** | Morningstar Direct export: monthly USD total returns and market caps of every gold and silver miner since 2000, including delisted ones |
+| **Sample** | From February 2000 to the export's last month; {ref("key")} states the exact months |
+| **Costs and fees** | Net of trading costs and a 0.20% a year all-in fee (institutional class: fund fee, the bond ETF's own fee and trading) |
+| **Assumptions** | One line each in {ref("assumptions")}; full wording and measured effects in `ASSUMPTIONS.md` |
+| **Checks** | {ref("robust")}: one change at a time; {ref("study")}: 720 designs; {ref("checks")}: data checks and a free-API replication |
+| **Headline result** | {ref("key")}, Table 1 |
 
 This notebook reproduces every number, table and figure in the prospectus. It runs top to bottom in a fresh
 Google Colab session (*Runtime → Run all*, about two minutes). Data: a **Morningstar Direct export** of monthly returns
@@ -49,9 +73,11 @@ Yahoo Finance (`yfinance`) and the SEC EDGAR API.
 
 **How to read this notebook**
 * **{ref("key")} gives the headline result in one table.** Everything after it explains or tests that result.
+* {ref("assumptions")}: every assumption in one line.
 * Sections {NUM["portfolio"]}–{NUM["risk"]}: what the strategy holds, how it performed and what it cost.
-  Sections {NUM["robust"]}–{NUM["study"]}: how fragile the result is (one change at a time, then all 720
-  designs). {ref("checks")}: data and checks.
+* **Sections {NUM["robust"]}–{NUM["checks"]} are checks around this simple core**, not extra parts of the
+  strategy: changing one assumption at a time, all 720 designs of the same rules, and the data checks, including
+  a replication on free APIs only (the route that needs no licensed data).
 * Every section opens with a highlighted **Finding** line; its numbers are computed when the notebook runs.
 * Figures and tables are numbered (*Figure n.*, *Table n.*) so the prospectus can cite them. Percentages show one
   decimal, ratios two; all returns are simulated, net of costs and fees, in USD.
@@ -293,6 +319,14 @@ net of their fees.
 | iShares MSCI Global Gold Miners (RING) | 0.39% |
 
 Source: Morningstar, prospectus net expense ratio."""),
+
+    md(sec("assumptions", "Model assumptions") + f"""
+Every assumption the model makes, in one line each. The full wording,
+the measured effect of each and the sources for the legal and tax points are in `ASSUMPTIONS.md` in the repository;
+this table is generated from that file, so the two cannot differ. The main effects are re-run in {ref("robust")}
+(one change at a time) and {ref("checks")} (data checks).
+
+""" + ASSUMPTIONS_TABLE),
 
     md(sec("portfolio", "Portfolio") + f"\n### {NUM['portfolio']}.1 Membership over time"),
     code("""held = pd.DataFrame({t: pd.Series(1, index=h) for t, h in res["holdings"].items()}).T.reindex(columns=uni.index).fillna(0)
@@ -540,7 +574,10 @@ show(pd.DataFrame(rows).T, {**PERF_FMT, "Trading cost a year": BP1},
           "the benchmark mix is rebalanced on the same schedule.")"""),
 
     md(sec("robust", "Robustness: changing one assumption at a time") +
-       "\nEach row changes one design choice of the default strategy and leaves the rest unchanged."),
+       f"\nThe strategy itself is the simple core above: ten miners by size, equal weight, Treasuries, quarterly. "
+       f"This section and the next two only test that core; none of them adds a rule. Each row below changes one "
+       f"design choice of the default strategy and leaves the rest unchanged; {ref('study')} then runs all 720 "
+       f"combinations, and {ref('checks')} checks the data and rebuilds the strategy from free APIs only."),
     code("""variants = {
     "Default (40%, N=10, equal, IEF, quarterly, developed HQ)": {},
     "Market-cap weighting": {"weighting": "mcap"},
@@ -713,12 +750,17 @@ against the stricter multiple-testing bar printed above. Picking a design from t
 periods" tables would also use 2018-2026 and 2000-2009, so they would then no longer be out-of-sample."""),
 
     md(sec("checks", "Data and checks") + f"""
+Checks on the data behind the result: what the universe contains, the stand-ins used before some ETFs existed,
+the cleaning rules, later start dates, and a replication on free APIs only. The replication shows the method can
+be rebuilt without the licensed Morningstar data; its results differ for reasons explained below, so the headline
+stays on Morningstar.
+
 ### {NUM["checks"]}.1 Data
 | Item | Choice |
 |---|---|
 | Source | Morningstar Direct export (`MORNINGSTAR_FILES`): monthly total returns and month-end market caps, USD |
 | Universe | Every stock Morningstar classes as a gold or silver miner (plus listed gold/silver names from "Other Precious Metals & Mining"), **active and delisted**, any country (the number of candidates is printed in {ref("key")}) |
-| Sample | First decision 31 Jan 2000; monthly returns Feb 2000 to Oct 2026 |
+| Sample | First decision at the end of January 2000; monthly returns from February 2000 to the export's last month (exact months in {ref("key")}) |
 | Market cap | Company market cap at each month-end as published by Morningstar (point in time) |
 | Benchmarks | iShares/SPDR/VanEck ETFs from their launch; before launch a stand-in (see below) |
 | Risk-free rate | 3-month T-bill index from the export when present, else the 13-week T-bill yield (`^IRX`, Yahoo Finance) at the end of month *t*, ÷12, applied to month *t+1* (see the data note in {ref("key")}) |
