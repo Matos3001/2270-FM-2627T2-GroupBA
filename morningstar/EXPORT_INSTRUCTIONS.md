@@ -102,6 +102,24 @@ that they cannot be ranked; this is stated in the notebook.
 
 Spot checks: Goldcorp Dec-2010 market cap ~$34bn; Yamana Dec-2010 ~$9.5bn.
 
+## Step 5 (added 2026-12-02): small export, still to do
+Same columns and period as the main export (monthly total return USD and market cap, 2000 to the latest month).
+Save in `morningstar/` and tell Claude the file name.
+
+| Item | What to pick in Direct | Why |
+|---|---|---|
+| **3-month US T-bill index** | One total-return USD index starting 2000 or earlier, e.g. *ICE BofA US 3M Trsy Bill TR USD* or *FTSE Treasury Bill 3 Mon USD* (search "3M Treasury Bill" / "Treasury Bill 3 Mon"). The name must contain "3M" or "3 Mon" and "T-Bill", "Trsy Bill" or "Treasury Bill", and its Investment Type must be Index, so the loader finds it. | Risk-free rate from Morningstar instead of Yahoo (assumption #18, review item #34) |
+| **FTSE Gold Mines TR USD** | Index | To test as the GDX stand-in before Jun-2006 (assumption #17) and as the study's peer stand-in |
+| Polyus | London GDR, or any line with USD returns (the Moscow line 0P0000VPDO is empty) | Emerging-HQ variants; Russia write-off (#6, #7) |
+| Polymetal | LSE line | Emerging-HQ variants (#7) |
+| AngloGold Ashanti (old ADR) | 0P000000FX | History before the 2023 restructuring |
+| Franco-Nevada Mining Corp (original) | 0P0001I5SU | Missing 2000-02 developed miner (#7) |
+| TVX Gold | 0P00009MDB | Missing 2000-02 developed miner (#7) |
+| Sons of Gwalia | 0P00006WXF | Missing 2000-04 developed miner; failed in 2004 (#7) |
+| Normandy Mining | 0P0001I4N4 | Missing 2000-01 developed miner (#7) |
+| Kinross Gold (NYSE line) | 0P0000035H | Market caps before Dec-2003 (#7) |
+| *Optional:* Bloomberg US Treasury 7-10 Year TR USD | Index | A closer pre-2002 stand-in for IEF than the Vanguard fund (#17) |
+
 ## What the code does with it
 - Each month: candidates = stocks with a market cap that month; **silver** if Industry = Silver; **developed /
   emerging** from Business Country (MSCI classification); platinum/palladium names excluded.

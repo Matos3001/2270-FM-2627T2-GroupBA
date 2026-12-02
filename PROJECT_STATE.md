@@ -1,14 +1,15 @@
 # Project state — tracker and handoff (FM 2270 group assignment, gold-miner strategy)
 
-Last updated: **2026-11-29**, before a context compact. **Read this first**, then `AGENTS.md` (rules) and
-`ASSUMPTIONS.md` (the assumptions review in progress). Sections: 1 Where things live · 2 Current numbers ·
-3 IN PROGRESS · 4 Pending actions (by owner) · 5 Decisions log · 6 Assignment · 7 Files and commands ·
+Last updated: **2026-12-02**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md` (all 23
+assumptions agreed, with sources). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
+and the WORK PLAN · 4 Pending actions (by owner) · 5 Decisions log · 6 Assignment · 7 Files and commands ·
 8 Data handling · 9 Notebook structure · 10 Working rules and lessons.
 
 ## 1. Where things live
 | What | Where | Status |
 |---|---|---|
-| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`, in sync with GitHub at commit `48c883e` |
+| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`; GitHub at `ee76951`; uncommitted since: `ASSUMPTIONS.md`, `PROJECT_STATE.md`, `morningstar/EXPORT_INSTRUCTIONS.md`, `notes/` |
+| ChatGPT-review sign-off page | https://claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb | the user's tick and comment per item (db collection `responses`) |
 | Repo (GitHub, PRIVATE) | https://github.com/Matos3001/2270-FM-2627T2-GroupBA | commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>` (repo-local config); Git Credential Manager holds the sign-in |
 | Streamlit app (private) | https://goldminers.streamlit.app/ | deployed 2026-11-27 from `main`; redeploys on push; graders must be invited by email; sleeps after 12 h idle |
 | Colab | `FM_backtest.ipynb` uploaded to Colab + secret `GITHUB_TOKEN` | Test 1 (no token → clear message) and Test 2 (with token) both passed 2026-11-27 |
@@ -33,17 +34,19 @@ Share classes (all-in = fund fee + IEF's own fee on the 60% sleeve + trading cos
 0.08%, alpha t 2.48), standard 0.30% (0.18%, t 2.31), retail 0.45% (0.33%, t 2.05).
 By period: 2000-09 CAGR 14.4% vs 11.3% (alpha t 2.17); 2010-26 5.0% vs 4.4% (t 1.10). Turnover 47% a year two-way,
 trading costs about 0.03% a year.
-Secondary figures, measured at the earlier 0.15% fund fee (they move by under 0.1 pt): launched 2006: 6.2% vs 5.2%
-(t 1.83); Yahoo 2010+: 5.7%, alpha 1.3% (t 2.10) vs Morningstar 2010+ alpha 0.6% → survivorship bias ~0.7 pt/yr;
-gold 9.9%, GDX 8.2%, Konwave 9.0% (from Dec-2003). Strategy vs 60/40 ACWI/AGG (audited, no error): 8.3% vs 5.9%
-overall, 14.3% vs 3.5% in 2000-09, 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present as period-dependent.
-Parameter study (720 designs; in-sample 2010-17, out-of-sample 2018-26 and 2000-09): Spearman Sharpe in-vs-out
-−0.73, in-vs-pre +0.66; our design ranks 149 / 518 / 48 (Sharpe), 127 / 514 / 17 (alpha t); best full-sample t 3.10
-< Bonferroni bar 3.8; 72 / 93 designs above median in all three periods. The study's alpha follows the app's
+Launched Jun-2006 (GDX's first full month, user's choice): 5.98% vs 4.93%. Yahoo 2010+ (current fee): CAGR 5.8%,
+alpha 1.4% (t 2.16) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison, not a survivorship
+estimate** (review #6; `notes/yahoo-replication-check.md`). Gold 9.9%, GDX 8.2% (full sample). **Konwave only over
+the 276 months both exist (Nov-2003 – Oct-2026): Konwave 9.0% vs the strategy 6.6%**; like for like, our miner
+selection at 100% made 9.1% (assumption #23). Strategy vs 60/40 ACWI/AGG (audited, no error; measured at the earlier
+0.15% fee): 8.3% vs 5.9% overall, 14.3% vs 3.5% in 2000-09, 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present
+as period-dependent. Parameter study (720 designs; in-sample 2010-17, out-of-sample 2018-26 and 2000-09), **as in the
+current notebook**: our design ranks 150 / 518 / 49 (Sharpe); best full-sample alpha t 3.23 < Bonferroni bar 3.8 (3.86
+with exact t, review #14); 72 / 93 designs above median in all three periods (older run; re-check after the fixes). The study's alpha follows the app's
 sidebar benchmark (peer fund → GDX; → FTSE Gold Mines once exported).
 
-## 3. IN PROGRESS: assumptions review (`ASSUMPTIONS.md`)
-Going through the model's 23 assumptions one by one with the user, measuring each effect before agreeing a wording.
+## 3. DONE 2026-12-02: assumptions review (`ASSUMPTIONS.md`), all 23 agreed — work plan at the end of this section
+Went through the model's 23 assumptions one by one with the user, measuring each effect before agreeing a wording.
 Motivated by the professor's "good model" criteria (replicable data, quick to understand, no implicit
 assumptions, not complex throughout).
 - **Agreed (#1-14):** universe · developed HQ (AngloGold the only dated move; why it is the only one) · size and
@@ -51,39 +54,78 @@ assumptions, not complex throughout).
   data cleaning · takeovers/gaps (month-by-month T-bill) · Russia write-off · known data gaps · timing · rebalancing
   dates (ours is the least favourable of the three quarterly schedules) · fully invested (liquidity from the bond
   sleeve) · returns/withholding tax (Irish domicile) · trading costs · **fees (all-in pricing)**.
-- **Drafts not yet agreed:** #15 taxes on the fund; #16 benchmarks.
-- **OPEN QUESTION waiting for the user:** how the real UCITS fund holds the 60% Treasury sleeve. A UCITS fund may put
-  at most 20% in any single fund, so "hold the UCITS Treasury ETF" (current #14 wording) is **wrong** and must be
-  rewritten. Proposed: hold 7-10y Treasuries directly (legal floor six issues; realistically 8-12 notes, rolled), keep
-  IEF in the backtest on both sides as a conservative proxy, show "Treasuries held directly" only as a sensitivity.
-  Details in the "Under discussion" section of `ASSUMPTIONS.md`.
-- **Still to review:** #17 stand-ins and return types (use the return-type table: all series total-return; MSCI ACWI
-  GR used for 2000 only; Vanguard intermediate Treasury fund ≠ 7-10y before Aug-2002; ICE 7-10y index in the export
-  only from Mar-2016; Bloomberg US Agg index in the export from 2000, unused) · #18 risk-free (^IRX yield/12; no
-  T-bill index in the export) · #19 annualisation · #20 OLS t-stat assumes independent errors · #21 default
-  benchmark · #22 Yahoo replication (share-count back-fill, survivorship) · #23 Konwave peer.
-- **After the review:** rewrite #14/#16 per the bond-sleeve decision; add the 5/10/40 footnote under #9-10; then the
-  notebook additions (Section 4 below).
+- **Agreed 2026-12-01/02:** #14 rewritten (bond sleeve), #15 taxes on the fund, #16 benchmarks, #17, #18 (below).
+- **Bond sleeve DECIDED (2026-12-01, user: option A):** the real UCITS fund holds 7-10y US Treasuries directly
+  (8-12 notes, rolled; Art. 54: ≥6 issues, ≤30% each; prospectus must name the US government in a prominent
+  statement). Backtest keeps IEF on both sides (conservative by 0.06-0.08%/yr); real fund fees can be ~0.07% higher
+  at the same all-in prices (~0.15% institutional). #14 rewritten; 5/10/40 footnote added to #9-10. Irish rules
+  confirmed 2026-12-02 (work plan step 1). **Work items:** add the "Treasuries held directly" sensitivity (ICE 7-10y
+  index, Mar-2016+); notebook wording for #40.
+- **#15, #16, #17 agreed (2026-12-02).** #17 measured each stand-in against its ETF: bond funds within 0.2 pt/yr,
+  gold 0.0, ACWI −0.5 pt, **GDX stand-in +2.4 pt/yr above GDX (TE 9%)**. Work item: when the export arrives, test
+  FTSE Gold Mines as the GDX stand-in against ours (overlap 2006-2026) and keep whichever tracks GDX more closely.
+- **#18 agreed (2026-12-02):** main results use a Morningstar 3-month T-bill index (on the export list); Yahoo ^IRX
+  until it arrives and always in the Yahoo replication. Work item: compare index vs ^IRX, report headline changes.
+- **#19, #20 agreed (2026-12-02):** the simple measures are conservative (monthly returns autocorrelation −0.08;
+  robust alpha t-stats 2.53-3.19 vs OLS 2.48), kept as headline; robust figures stated. Re-measure after the fixes.
+- **#21 agreed (2026-12-02):** headline benchmark chosen by fit (R² 0.97, beta 1.00); alpha vs every other series
+  stated; gold (9.9%) and Konwave (shared months, 9.0% vs 6.6%) compounded faster than the strategy.
+- **#22 agreed, PROVISIONAL until the Yahoo review (2026-12-02):** Yahoo 2010+ CAGR 5.8%, alpha 1.4% (t 2.16) vs
+  Morningstar 5.0%, 0.6% (t 1.09); a data-source comparison, not a survivorship estimate; 27% of Yahoo holdings on
+  back-filled counts; Hecla error 0.04 pt/yr.
+- **#23 agreed (2026-12-02):** Konwave is a comparison, not the headline benchmark; shared months only; like for
+  like (our miner selection at 100%, an illustration) 9.1% vs Konwave 9.0% with less risk.
+
+### Work plan after the review (proposed 2026-12-02; start only on the user's go; commit only when told)
+1. ~~Source checks~~ **DONE 2026-12-02** (sources S1-S4 at the end of `ASSUMPTIONS.md`): Ireland 20% per fund,
+   10%/40% issuer rule, up to 100% in "OECD Governments (investment grade)" with ≥6 issues ≤30% each, issuers named in
+   the prospectus; treaty rates US/Canada 15%, UK/HK 0%, Australia 0% franked; Treasury interest exempt as
+   portfolio interest (W-8BEN-E, FATCA-compliant). **US treaty eligibility (S5):** an Irish fund is a treaty
+   resident, but gets 15% on US dividends only with a listed, regularly traded share class (ETF) or ≥50% Irish/US
+   ownership; otherwise 30% (cost ≤ ~0.1%/yr, estimated). Canada for funds not confirmed.
+2. **ChatGPT-review fixes**, batches 1-6 in Section 4 item 10, plus the items the review added: "Treasuries held
+   directly" sensitivity (#14); notebook wording for #39 (no market impact) and #40 (bond sleeve held directly).
+   Tests after each batch; headline restated after batch 2.
+3. **Re-measure every figure in `ASSUMPTIONS.md`**, not only those marked "re-measure": several rows still quote the
+   older 0.15%-fee run (8.3% CAGR, t 2.36) — #2 (7.9% vs 8.3%, t 1.95 vs 2.36), #4, #8, #9-10, #13, #14 — and all
+   move with the fixes; also Section 2 of this file and the notebook's Table 1 test.
+4. **Notebook additions** (user's "don't forget"): model-at-a-glance box, assumptions table from `ASSUMPTIONS.md`,
+   robustness framing. After the fixes, so the numbers are final.
+5. **When the export arrives:** merge (#25 check first), T-bill index vs ^IRX (#18), FTSE Gold Mines vs our GDX
+   stand-in (#17), rewrite #7, Sons of Gwalia failure case if needed.
+6. **Yahoo review** (item 11) before finishing; then #22 loses its "provisional" mark.
+7. Then: report doc refresh, prospectus results pack, Sonnet HQ check (on standby), two-repo plan.
+8. **Before submission (added 2026-12-02):** AI_USE_LOG rows for all of this session's work (assumptions review,
+   review verification, Yahoo check, sign-off page, source checks — none logged yet; AGENTS rule 8); fill the
+   notebook's `[group name]` / `[names]`; final fresh-Colab run (Tests 1 and 2 again) and app check after the last
+   push; git tag of the submitted version (#34); graders invited to the app and repo; token revoked after grading.
 
 ## 4. Pending actions
 **User / group**
-1. Morningstar small export, then tell Claude the file name (save in `morningstar/`): Polyus (London GDR or any line
-   with USD returns; Moscow line 0P0000VPDO is empty), Polymetal (LSE line), FTSE Gold Mines TR USD (index; find in
-   Direct), old AngloGold ADR `0P000000FX`, Franco-Nevada Mining Corp `0P0001I5SU`, TVX Gold `0P00009MDB`, Sons of
-   Gwalia `0P00006WXF`, Normandy `0P0001I4N4`, Kinross NYSE `0P0000035H`, a 3-month US T-bill index, and optionally
-   Bloomberg/Barclays US Treasury 7-10 Year TR (IEF's pre-2016 index, for a better pre-2002 stand-in).
+1. Morningstar small export, then tell Claude the file name (save in `morningstar/`). **Full list with what to pick
+   in Direct: `morningstar/EXPORT_INSTRUCTIONS.md`, Step 5.** In short: a 3-month US T-bill index (e.g. ICE BofA US
+   3M Trsy Bill TR USD; name must contain "3M"/"3 Mon" and "T-Bill"/"Treasury Bill"), FTSE Gold Mines TR USD, Polyus,
+   Polymetal, old AngloGold ADR, Franco-Nevada Mining Corp, TVX Gold, Sons of Gwalia, Normandy, Kinross NYSE, and
+   optionally Bloomberg US Treasury 7-10 Year TR.
 2. Grader access: invite graders' emails to the Streamlit app (Sharing); decide repo access (collaborators, or the
    two-repo plan below); hand the read-only token over with the submission; revoke after grading.
 3. Give Claude: group name, member names (notebook title placeholders), deadline (+ internal freeze a day earlier).
 4. Group decisions open: confirm the design history with every member; keep silver (decided: kept, revisit only on
-   design grounds); the bond-sleeve implementation (Section 3); fund name; institutional minimum ticket (about $10m
-   mentioned); whether retail includes distribution commissions; ask Moodle whether AI may suggest strategy ideas.
-5. Prospectus split (agreed approach): user + Claude produce a results pack and own "Strategy & data" and "Results &
+   design grounds); fund name; institutional minimum ticket (about $10m mentioned); whether retail includes
+   distribution commissions; ask Moodle whether AI may suggest strategy ideas. (Bond sleeve: decided 2026-12-01.)
+   Tell colleagues: the prospectus must name the US government as an issuer above 35% in a prominent statement
+   (UCITS Art. 54; `ASSUMPTIONS.md` note), and the fund must be FATCA-compliant (#15). **Group decision:** does the
+   fund have a listed (ETF) share class? Without one (or ≥50% Irish/US ownership) US dividends are withheld at 30%,
+   not 15% (US-Ireland treaty Art. 23; #12).
+5. Decisions waiting on the user: #8 tick (explained); `check_universe.py` delete (Claude recommends; the notebook's
+   coverage table does its job); the Hecla/SEC share-count fix (options in `notes/yahoo-replication-check.md`, decide
+   in the Yahoo review).
+6. Prospectus split (agreed approach): user + Claude produce a results pack and own "Strategy & data" and "Results &
    interpretation"; colleagues write client/positioning, costs and fees, risks, their AI statements, final editing.
-6. Optional: give ChatGPT access to the private repo (GitHub connection) if it should review the work.
+7. Optional: give ChatGPT access to the private repo (GitHub connection) if it should review the work.
 
-**Claude (when the user says go)**
-1. Finish the assumptions review (#15-23) and the bond-sleeve rewrite.
+**Claude (when the user says go)** — the order is the work plan in Section 3; this list keeps the details.
+1. ~~Finish the assumptions review~~ done 2026-12-02.
 2. Notebook additions (user: "don't forget"): (6) "Model at a glance" box, (7) an Assumptions table built from
    `ASSUMPTIONS.md`, (8) frame the robustness/data sections as checks around a simple core, with the free-API
    replication as the no-licence route.
@@ -99,8 +141,44 @@ assumptions, not complex throughout).
    NEW public code repo with fresh history and no data; `REPO_RAW_URL` points at the data repo; Streamlit deploys
    from the code repo with `GITHUB_TOKEN` as a Streamlit secret.
 9. Later: prospectus results pack (key tables and figures, headline numbers, one-page method summary).
+10. **ChatGPT review of `ee76951` (49 items)** — all verified by Claude (2026-11-30); the user signed off item by item
+    in the sign-off page (claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb, db collection `responses`; 45 ticked). **Every
+    item gets fixed; nothing is "low priority"** (user). **No work until the assumptions review is finished** (user,
+    2026-12-01). Then, batch by batch, tests after each, commit only when the user says:
+    1. Calculation fixes, headline unchanged: #4 matched benchmark schedule in the M/A sensitivity; #8 drawdown and
+       Calmar from the opening $1 (tile then matches the chart); #10 Konwave episodes; #11 exact t by window df;
+       #12 "significance unavailable"; #13 equality test (no effect on any result); #14 exact-t Bonferroni (3.86);
+       #31; #32; #33 exact-host token check; #47 every notebook cell executed.
+    2. Headline-changing (agreed): #1 general rule from the export's `Delisting Date` (Homestake Dec-2001 the only
+       case); #2 GDX stand-in and #29 bond ETFs: missing return = T-bill, as in the strategy. Restate the headline
+       (alpha ≈1.46% → shows 1.5%, t ≈2.52), tests and this file.
+    3. App: #9 Konwave on shared months (strategy 6.61% vs Konwave 9.00% over 276 months), #15-24 (#24 via
+       role="heading"), #26-28, #45.
+    4. Data/Yahoo: **#6 checked 2026-12-01, see `notes/yahoo-replication-check.md`**: Pan American and Alamos are
+       on Yahoo; each missed one quarter (Jun / Sep 2024) because Hecla's SEC share count is 1,000x too large in
+       two 2024 filings and `_drop_glitches` trusts SEC over Yahoo (Hecla held 3 quarters wrongly). Fix to decide
+       with the user (sanity-check SEC counts too); #7 disclose; #25 before the supplement
+       merge; #30; #46; #34 once the export (T-bill index) arrives, git tag at submission.
+    5. Wording/docs: #3 one sentence; #5 **run from June 2006** (GDX's first full month; 5.98% vs 4.93%), user's
+       choice; #35 (last month is complete: Oct-2026 has 736 caps vs 738, same 812 returns; the 65 are microcaps <$0.05bn
+       whose cap stopped being reported); #36-38; #39 after the assumptions review (#13 says no market impact);
+       #40 after the bond-sleeve decision; #48; #49.
+    6. Tools: #41 Python 3.12 image (user: yes); #42 `check_universe.py` keep/delete (user asked what it is); #43 delete
+       the scratch script; #44; AI_USE_LOG row for the ChatGPT review.
+    Not ticked yet: #8 (explained; awaiting the tick), #6 / #35 / #5 (answered as above).
+11. **Before finishing: review the whole Yahoo (API-only) part** (user, 2026-12-01): loaders, share counts (SEC/Yahoo
+    cross-check, the Hecla 1,000x case, back-filled early counts), the replication's results and the notebook's
+    wording about it. Starting point: `notes/yahoo-replication-check.md` and review items #6, #7, #30, #46.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-02 **Assumptions review finished** (all 23 agreed; sources checked). Risk-free for the main results = a
+  Morningstar 3-month T-bill index (on the export list), Yahoo ^IRX only until then and in the Yahoo replication.
+  **FTSE Gold Mines to be tested as the pre-2006 GDX stand-in** (supersedes the 2026-11-27 entry that kept the
+  self-built index): keep whichever tracks GDX more closely. Later-start check runs from Jun-2006 (review #5).
+  Headline benchmark chosen by fit; Konwave compared over shared months only.
+- 2026-12-01 **Treasury sleeve held directly** in the real UCITS fund (8-12 US Treasury notes, 7-10y); IEF stays the
+  backtest's stand-in on both sides; "held directly" shown as a sensitivity. ChatGPT review: every agreed item will be
+  fixed, after the assumptions review; the whole Yahoo part reviewed before finishing.
 - 2026-11-28 **Fees priced all-in** (fund fee + bond ETF's own fee + trading): institutional 0.20% (headline),
   standard 0.30% (between the DIY benchmark cost 0.25-0.29% and 0.35%), retail 0.45%.
 - 2026-11-28 Fund assumed **Irish-domiciled** (UCITS for standard/retail). Backtest keeps US-listed ETFs on both sides.
