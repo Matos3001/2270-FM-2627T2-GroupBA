@@ -270,16 +270,19 @@ small(f"<b>Data.</b> {data['source'].capitalize()} export, {mcap.notna().any().s
       f"{strat.index[0]:%b %Y} \\u2013 {strat.index[-1]:%b %Y} ({len(strat)} months), first decision at the end of "
       f"{strat.index[0] - pd.offsets.MonthEnd(1):%b %Y}.<ul style='margin:2px 0'>{notes}</ul>")"""),
     md("""### Costs and fees
-**Trading costs.** Each rebalance pays, on the amount traded in each asset, an institutional all-in cost
-(commission, half-spread and market impact): **5 bps** for US-listed shares, **15 bps** for non-US shares
-(local-market access and FX conversion) and **1 bp** for the Treasury ETF (`COSTS_BPS`).
+**Trading costs.** Each rebalance pays, on the amount traded in each asset, an institutional estimate of the
+commission and half-spread: **5 bps** for US-listed shares, **15 bps** for non-US shares (local-market access and
+FX conversion) and **1 bp** for the Treasury ETF (`COSTS_BPS`). Market impact is not modelled: the fund's capacity
+limit keeps each trade small against the companies' size (assumptions #3 and #13).
 
 **Fees.** Share classes are priced **all-in**: the fund fee (`MGMT_FEE`: management, custody, administration and
 audit, accrued monthly) plus the bond ETF's own fee inside its returns (IEF 0.15% on the 60% sleeve, about 0.09% a
 year) plus trading costs (about 0.03% a year). The **institutional class costs 0.20% a year all-in, a 0.08% fund
 fee**; standard and retail classes come to about 0.30% and 0.45% all-in (fund fees 0.18% and 0.33%, `FEE_CLASSES`).
-An Irish UCITS version would hold the iShares $ Treasury Bond 7-10yr UCITS ETF (0.07%) and could charge about 0.13%
-for the same 0.20% all-in. All strategy results are **net of trading costs and the institutional fund fee**. Benchmarks are investable ETFs already net of their expense ratios, and peer-fund returns are
+**The backtest uses IEF as a stand-in for the bond sleeve**, on both the strategy's and the benchmark's side. The
+real fund (Irish UCITS) would hold 7-10 year US Treasuries directly, about 8-12 notes, because a UCITS may put at most
+20% in any one fund; with no ETF fee layer it could charge about 0.07% more for the same all-in price, so the
+backtest is slightly conservative (assumption #14). All strategy results are **net of trading costs and the institutional fund fee**. Benchmarks are investable ETFs already net of their expense ratios, and peer-fund returns are
 net of their fees.
 
 | Comparable gold-miner ETF | Expense ratio |
@@ -347,7 +350,7 @@ small("Weights are those set at the rebalance; they drift with returns until the
 mw = W[[c for c in W.columns if c in uni.index]]                      # miner weights, share of total capital
 sleeve = mw.sum(axis=1)
 srt = -np.sort(-mw.to_numpy(), axis=1)                               # each month's weights, largest first
-conc = pd.DataFrame({"Largest holding": srt[:, 0], "Top 5 holdings": srt[:, :5].sum(axis=1),
+conc = pd.DataFrame({"Largest miner": srt[:, 0], "Top 5 holdings": srt[:, :5].sum(axis=1),
                      "Top 5, share of miner sleeve": srt[:, :5].sum(axis=1) / sleeve.to_numpy(),
                      "Effective number of miners": 1 / ((mw.div(sleeve, axis=0)) ** 2).sum(axis=1).to_numpy(),
                      "Miners held": (mw > 0).sum(axis=1).to_numpy()}, index=W.index)
@@ -355,30 +358,31 @@ target = mw.iloc[0].max()                                            # equal wei
 rows = {}
 for label, lo, hi in REGIMES + [("Full sample", conc.index[0], END)]:
     c = conc.loc[lo:hi]
-    rows[label] = {"Largest holding, average": c["Largest holding"].mean(), "Largest holding, maximum": c["Largest holding"].max(),
+    rows[label] = {"Largest miner, average": c["Largest miner"].mean(), "Largest miner, maximum": c["Largest miner"].max(),
                    "Top 5, share of miner sleeve": c["Top 5, share of miner sleeve"].mean(),
                    "Effective number of miners": c["Effective number of miners"].mean(),
                    "Miners held": c["Miners held"].mean()}
-finding(f"The largest single holding averaged {PCT1(conc['Largest holding'].mean())} of capital and peaked at "
-        f"{PCT1(conc['Largest holding'].max())}; the equal-weight target is {PCT1(target)}. The five largest holdings "
+finding(f"The largest miner position averaged {PCT1(conc['Largest miner'].mean())} of capital and peaked at "
+        f"{PCT1(conc['Largest miner'].max())}; the equal-weight target is {PCT1(target)}. The five largest holdings "
         f"averaged {PCT1(conc['Top 5, share of miner sleeve'].mean())} of the miner sleeve "
         f"(equal weight would give 50.0%), and the portfolio behaved like "
         f"{conc['Effective number of miners'].mean():.1f} equally weighted miners.")
-show(pd.DataFrame(rows).T, {"Largest holding, average": PCT1, "Largest holding, maximum": PCT1,
+show(pd.DataFrame(rows).T, {"Largest miner, average": PCT1, "Largest miner, maximum": PCT1,
                             "Top 5, share of miner sleeve": PCT1, "Effective number of miners": num(1),
                             "Miners held": num(1)},
      "Portfolio concentration by period (month-start weights, after any rebalance)", bold="Full sample")
-small("Largest and top-5 holdings are shares of total capital except where stated. Effective number of miners = "
+small("Largest miner and top-5 holdings are shares of total capital except where stated; the 60% Treasury sleeve is a "
+      "separate, diversified position (many bond issues). Effective number of miners = "
       "1 / sum of squared weights within the miner sleeve (10 for equal weights); weights drift between rebalances.")
 fig, ax = plt.subplots(figsize=(10, 3.4))
-ax.plot(conc.index, conc["Largest holding"], **{**sstyle("Strategy"), "lw": 1.3})
+ax.plot(conc.index, conc['Largest miner'], **{**sstyle("Strategy"), "lw": 1.3})
 ax.axhline(target, color="#6F6D66", lw=1, ls="--")
 ax.annotate(f"equal-weight target {PCT1(target)}", (conc.index[-1], target), xytext=(6, 0), textcoords="offset points",
             va="center", fontsize=8.5, color="#52514E", annotation_clip=False)
 ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1.0, decimals=0)); ax.set_ylim(0, 0.08)
 ax.set_xlim(conc.index[0], conc.index[-1]); ax.margins(x=0)
-titled(fig, f"Drift between rebalances lifts the largest holding to at most {PCT1(conc['Largest holding'].max())} of capital",
-       "Largest single holding, share of total capital (month-start weights)")
+titled(fig, f"Drift between rebalances lifts the largest miner position to at most {PCT1(conc['Largest miner'].max())} of capital",
+       "Largest miner position, share of total capital (month-start weights)")
 plt.show()"""),
 
     md(sec("growth", "Cumulative performance (all series start at 1)")),
@@ -749,8 +753,9 @@ coverage = pd.DataFrame({
 }).sort_values("In top 15 from")
 ever = mcap.notna().any()
 gone = int((ever & mcap.iloc[-1].isna()).sum())
-finding(f"The candidate list holds {int(ever.sum()):,} miners, {gone:,} of which no longer trade at {mcap.index[-1]:%b %Y}: "
-        "each quarter's top 10 is chosen from the companies that existed then, not from today's survivors.")
+finding(f"The candidate list holds {int(ever.sum()):,} miners, {gone:,} of which have no usable market cap in the "
+        f"final month ({mcap.index[-1]:%b %Y}; mostly companies acquired or delisted earlier): each quarter's top 10 is "
+        "chosen from the companies that existed then, not from today's survivors.")
 show(coverage, {"Max mcap ($bn)": num(1)}, f"The {len(coverage)} miners that were among the 15 largest developed-HQ "
      "candidates at some quarter-end", bold=None)"""),
     md(f"""### {NUM["checks"]}.2 Stand-ins, cleaning, later start dates and an API-only replication
@@ -776,7 +781,8 @@ show(pd.Series({k: (f"until {v:%b %Y}" if v is not None else "whole sample") for
     md(f"""**Out-of-sample years and later start dates.** First, the main run split into **2000-2009**, years not seen
 until the design was fixed (the cleanest out-of-sample test), and **2010-2026**, the years whose backtest was
 available while the universe and rebalancing were refined ({ref("study")} explains how; none was chosen on returns).
-Then the same strategy launched in **2006** (GDX launch) or **2010**, each run from scratch on the same data.
+Then the same strategy launched in the **first full month of GDX's own data** (June 2006, so the benchmark uses no
+stand-in; the date is read from the data below) or in **2010**, each run from scratch on the same data.
 2000-2026 covers a full gold cycle: the 2001-2011 bull market, the 2008 crash and the 2011-2015 bust."""),
     code("""split_rows = {}
 for label, lo, hi in [("2000-2009 (unseen before design was fixed)", "2000-01-01", "2009-12-31"),
@@ -791,7 +797,10 @@ show(pd.DataFrame(split_rows).T, PERF_FMT, "The main run split into the years be
     return {k: (v.loc[first:] if isinstance(getattr(v, "index", None), pd.DatetimeIndex) else v) for k, v in d.items()}
 
 sub_rows, sub_runs = {}, {}
-for label, start in [("2000", START), ("2006", "2006-01-01"), ("2010", "2010-01-01")]:
+gdx_first = data["proxy_until"].get("GDX")                    # first month with GDX's own return
+gdx_start = gdx_first.replace(day=1) if gdx_first is not None else pd.Timestamp(START)
+for label, start in [(f"{pd.Timestamp(START):%Y}", START), (f"{gdx_start:%b %Y} (GDX data)", gdx_start),
+                     ("2010", "2010-01-01")]:
     d_s = from_date(data, start)
     r_s = backtest(d_s)["returns"]
     b_s = benchmarks(d_s, r_s.index)
@@ -806,8 +815,10 @@ FX from `yfinance`, share counts from Yahoo and the SEC EDGAR API (dated by fili
 a company's first known count, the earliest count is back-filled, a disclosed look-ahead), market cap = close ×
 shares. It starts in 2010 because earlier share counts and several ETFs are not available, and its universe is our
 own list of miners with Yahoo price history, so **it cannot hold miners that were acquired** (Goldcorp, Yamana,
-Kirkland Lake, Newcrest, Randgold, ...). Comparing it with the Morningstar run over the same months measures that
-survivorship bias."""),
+Kirkland Lake, Newcrest, Randgold, ...). Comparing it with the Morningstar run over the same months is a
+**data-source comparison, not a clean estimate of survivorship bias**: the gap mixes those missing companies, the
+back-filled share counts, and errors in the free data (for example, two 2024 SEC filings give Hecla Mining 1,000 times
+its real share count, which puts it in Yahoo's top 10 for three quarters)."""),
     code("""try:                                       # live download: skip, rather than stop the notebook, if Yahoo fails
     data_y = load_data(YAHOO_START, END, source="yahoo")
 except Exception as err:
@@ -831,7 +842,8 @@ if data_y is not None:
     only_ms.index = [uni.loc[x, "name"] for x in only_ms.index]
     small(f"On average {np.mean(same):.1f} of the 10 miners held are the same in both runs.")
     show(only_ms.head(10).to_frame("Rebalances"), {"Rebalances": INT0},
-         "Miners held only in the Morningstar run (Yahoo cannot see them), by number of rebalances", bold=None)
+         "Miners held only in the Morningstar run (acquired companies the free data lack, and companies the two "
+         "sources rank differently), by number of rebalances", bold=None)
 fig, ax = plt.subplots(figsize=(10, 4))
 blues = [SEQUENTIAL[4], SEQUENTIAL[3], SEQUENTIAL[2]]
 for k, (label, r) in enumerate(runs.items()):

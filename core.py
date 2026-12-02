@@ -169,10 +169,10 @@ BENCH_TICKERS = ["GDX", "GLD", "ACWI", "AGG"]   # ACWI = iShares MSCI ACWI (glob
 RF_TICKER = "^IRX"            # 13-week T-bill yield, % p.a.
 PRIMARY_BENCH = "40% GDX / 60% IEF"
 
-# One-way trading costs (bps of the amount traded), institutional all-in assumptions
-# (commission + half-spread + market impact for moderate order sizes): US-listed large
-# caps, non-US shares (wider spreads, local-market access, FX conversion) and Treasury
-# ETFs (very tight spreads). Benchmarks carry none.
+# One-way trading costs (bps of the amount traded), institutional estimates of commission +
+# half-spread: US-listed large caps, non-US shares (wider spreads, local-market access, FX
+# conversion) and Treasury ETFs (very tight spreads). Market impact is not modelled: the
+# capacity limit keeps trades small (assumptions #3, #13). Benchmarks carry none.
 COSTS_BPS = {"us": 5.0, "intl": 15.0, "etf": 1.0}
 
 # Fund fee (management, custody, administration, audit), accrued monthly (fee/12 of assets).

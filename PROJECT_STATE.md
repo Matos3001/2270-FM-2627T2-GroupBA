@@ -172,7 +172,7 @@ assumptions, not complex throughout).
        two 2024 filings and `_drop_glitches` trusts SEC over Yahoo (Hecla held 3 quarters wrongly). Fix to decide
        with the user (sanity-check SEC counts too); #7 disclose; #25 before the supplement
        merge; #30; #46; #34 once the export (T-bill index) arrives, git tag at submission.
-    5. Wording/docs: #3 one sentence; #5 **run from June 2006** (GDX's first full month; 5.98% vs 4.93%), user's
+    5. **DONE 2026-12-02:** #3, #5, #6 (wording), #35-37, #39, #40, #49 (#38 and #48 done earlier). Was: Wording/docs: #3 one sentence; #5 **run from June 2006** (GDX's first full month; 5.98% vs 4.93%), user's
        choice; #35 (last month is complete: Oct-2026 has 736 caps vs 738, same 812 returns; the 65 are microcaps <$0.05bn
        whose cap stopped being reported); #36-38; #39 after the assumptions review (#13 says no market impact);
        #40 after the bond-sleeve decision; #48; #49.

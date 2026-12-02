@@ -396,7 +396,8 @@ with st.sidebar:
             fee_pct = st.number_input("Fund fee (% per year)", 0.0, 3.0, step=0.01, key="fee_custom")
         else:
             fee_pct = core.FEE_CLASSES[fee_class] * 100
-        st.caption("Trading costs, bps of the amount traded (institutional all-in estimates)")
+        st.caption("Trading costs, bps of the amount traded (institutional commission + half-spread; market "
+                   "impact not modelled)")
         c_us = st.number_input("US-listed shares", 0.0, 200.0, step=1.0, key="c_us")
         c_intl = st.number_input("Non-US shares (incl. FX)", 0.0, 200.0, step=1.0, key="c_intl")
         c_etf = st.number_input("Treasury ETF", 0.0, 50.0, step=0.5, key="c_etf")
@@ -407,8 +408,8 @@ with st.sidebar:
                  "ACWI/AGG mixes are typical global balanced portfolios (what does this add for a client?).")
         source = st.radio("Data", list(SOURCES), format_func=SOURCES.get, key="source",
                           help="Morningstar: every gold/silver miner since 2000 incl. delisted ones (main results). "
-                               "Yahoo: free APIs only, from 2010; cannot see miners acquired since (survivorship "
-                               "bias).")
+                               "Yahoo: free APIs only, from 2010; cannot see miners acquired since, and its share "
+                               "counts are less reliable, so it is a data-source check, not the main result.")
     st.caption("Changing any setting marks the page *Custom design*. Defaults reproduce the notebook and "
                "prospectus.")
 
@@ -995,8 +996,9 @@ with tab_meth:
   few companies start after their returns (e.g. Kinross from Dec-2003), and some large 2000-03 miners are missing.
 * **Yahoo API-only replication (2010 onward):** prices, share counts and FX from `yfinance` and the SEC EDGAR API;
   market cap = split-adjusted close × latest known share count (early counts back-filled, a disclosed look-ahead).
-  Miners acquired during the sample have no Yahoo history and can never be selected, so this version is flattered
-  by survivorship bias.
+  Miners acquired during the sample have no Yahoo history and can never be selected. Its gap to the Morningstar run
+  mixes those missing companies, the back-filled share counts and errors in the free data, so it is a data-source
+  comparison, not a clean estimate of survivorship bias.
 * **T-bill rate:** a 3-month T-bill index from the Morningstar export when present, otherwise the 13-week T-bill
   yield (`^IRX`) from Yahoo Finance.
 """)
