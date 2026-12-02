@@ -128,8 +128,8 @@ Save in `morningstar/` and tell Claude the file name.
 - Before each ETF launched: Vanguard funds for the bond ETFs (already net of fees); LBMA gold and MSCI ACWI for
   GLD and ACWI (minus the ETF's expense ratio); for GDX, our own cap-weighted gold & silver miner index (minus
   GDX's expense ratio). From each ETF's first month the real ETF is used.
-- `check_universe.py` becomes a sanity report: the largest companies by year-end (table + chart for the
-  prospectus) and any HQ-country disagreements with our list.
+- Coverage is checked in the notebook itself (the table of miners that were ever among the 15 largest
+  developed-HQ candidates). The earlier `check_universe.py` script was removed on 2026-12-02 (review #42).
 
 ## Checks after export
 - Acquired miners have data up to about their acquisition month (e.g. Goldcorp to Apr-2019, Newcrest to Nov-2023).

@@ -124,8 +124,7 @@ assumptions, not complex throughout).
    (UCITS Art. 54; `ASSUMPTIONS.md` note), and the fund must be FATCA-compliant (#15). **Group decision:** does the
    fund have a listed (ETF) share class? Without one (or ≥50% Irish/US ownership) US dividends are withheld at 30%,
    not 15% (US-Ireland treaty Art. 23; #12).
-5. Decisions waiting on the user: #8 tick (explained); `check_universe.py` delete (Claude recommends; the notebook's
-   coverage table does its job); the Hecla/SEC share-count fix (options in `notes/yahoo-replication-check.md`, decide
+5. Decisions waiting on the user: #8 tick (explained; the fix is in since batch 1); the Hecla/SEC share-count fix (options in `notes/yahoo-replication-check.md`, decide
    in the Yahoo review).
 6. Prospectus split (agreed approach): user + Claude produce a results pack and own "Strategy & data" and "Results &
    interpretation"; colleagues write client/positioning, costs and fees, risks, their AI statements, final editing.
@@ -143,7 +142,7 @@ assumptions, not complex throughout).
    assumption #7; if Sons of Gwalia enters the top 10 before its 2004 collapse, model its failure (final price or
    write-down); make FTSE Gold Mines the study's stand-in for the peer fund; use the T-bill index as risk-free.
 6. Align `UNIVERSE` HQ labels in core.py with the user's (Alacer and Centamin US, Tahoe and Gatos Canada; no effect).
-7. Rewrite or drop the outdated `morningstar/check_universe.py`.
+7. ~~Rewrite or drop `morningstar/check_universe.py`~~ deleted 2026-12-02.
 8. Later (user): two repositories — keep THIS repo private as the data repo (the CSV is in its history); create a
    NEW public code repo with fresh history and no data; `REPO_RAW_URL` points at the data repo; Streamlit deploys
    from the code repo with `GITHUB_TOKEN` as a Streamlit secret.
@@ -176,7 +175,12 @@ assumptions, not complex throughout).
        choice; #35 (last month is complete: Oct-2026 has 736 caps vs 738, same 812 returns; the 65 are microcaps <$0.05bn
        whose cap stopped being reported); #36-38; #39 after the assumptions review (#13 says no market impact);
        #40 after the bond-sleeve decision; #48; #49.
-    6. Tools: #41 Python 3.12 image (user: yes); #42 `check_universe.py` keep/delete (user asked what it is); #43 delete
+    6. **DONE 2026-12-02 except #42:** #41 container on Python 3.12, success message only if the install
+       succeeds (not run in Codespaces); #43 `design/momentum_ms_scratch.py` deleted (a momentum test that crashed;
+       kept in git history); #44 no change: `design/mockup.html` stays as the redesign reference, not a deliverable.
+       #42 `morningstar/check_universe.py` deleted (user, 2026-12-02; the notebook's coverage table does its job).
+       **All ChatGPT-review batches done** except the parts moved elsewhere: #6/#7 (Yahoo review, item 11) and #34
+       (needs the export; git tag at submission). Was: Tools: #41 Python 3.12 image (user: yes); #42 `check_universe.py` keep/delete (user asked what it is); #43 delete
        the scratch script; #44; AI_USE_LOG row for the ChatGPT review.
     Not ticked yet: #8 (explained; awaiting the tick), #6 / #35 / #5 (answered as above).
 11. **Before finishing: review the whole Yahoo (API-only) part** (user, 2026-12-01): loaders, share counts (SEC/Yahoo
