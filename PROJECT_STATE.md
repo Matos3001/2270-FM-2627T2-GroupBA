@@ -20,19 +20,18 @@ and the WORK PLAN · 4 Pending actions (by owner) · 5 Decisions log · 6 Assign
 Fund name (proposed, group to confirm): **NovaSBE Bullion & Bond** (app title, notebook title, README). Not renamed:
 the Streamlit URL, the GitHub repo name and the local folder.
 
-## 2. Current numbers (Morningstar data, institutional class 0.20% all-in; as of 2026-11-28)
+## 2. Current numbers (Morningstar data, institutional class 0.20% all-in; as of 2026-12-02, after review batch 2)
 | | Strategy | 40% GDX / 60% IEF |
 |---|---|---|
-| CAGR | 8.4% | 6.9% |
-| Mean return (x12) | 9.3% | 7.9% |
+| CAGR | 8.4% (8.378%) | 6.9% (6.876%) |
 | Volatility | 16.1% | 15.9% |
 | Sharpe | 0.46 | 0.38 |
-| Alpha (t-stat) | 1.4% (2.48) | – |
+| Alpha (t-stat) | **1.5% (2.52)** — was 1.4% (2.48) before review fixes #1, #2, #29 | – |
 | Beta / max drawdown | 1.00 / −33.5% | 1.00 / −38.0% |
 
 Share classes (all-in = fund fee + IEF's own fee on the 60% sleeve + trading costs): institutional 0.20% (fund fee
-0.08%, alpha t 2.48), standard 0.30% (0.18%, t 2.31), retail 0.45% (0.33%, t 2.05).
-By period: 2000-09 CAGR 14.4% vs 11.3% (alpha t 2.17); 2010-26 5.0% vs 4.4% (t 1.10). Turnover 47% a year two-way,
+0.08%, alpha t 2.52), standard 0.30% (0.18%, t 2.35), retail 0.45% (0.33%, t 2.09).
+By period: 2000-09 CAGR 14.4% vs 11.2% (alpha t 2.22); 2010-26 5.0% vs 4.4% (t 1.10). Turnover 47% a year two-way,
 trading costs about 0.03% a year.
 Launched Jun-2006 (GDX's first full month, user's choice): 5.98% vs 4.93%. Yahoo 2010+ (current fee): CAGR 5.8%,
 alpha 1.4% (t 2.16) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison, not a survivorship
@@ -41,8 +40,8 @@ the 276 months both exist (Nov-2003 – Oct-2026): Konwave 9.0% vs the strategy 
 selection at 100% made 9.1% (assumption #23). Strategy vs 60/40 ACWI/AGG (audited, no error; measured at the earlier
 0.15% fee): 8.3% vs 5.9% overall, 14.3% vs 3.5% in 2000-09, 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present
 as period-dependent. Parameter study (720 designs; in-sample 2010-17, out-of-sample 2018-26 and 2000-09), **as in the
-current notebook**: our design ranks 150 / 518 / 49 (Sharpe); best full-sample alpha t 3.23 < Bonferroni bar 3.8 (3.86
-with exact t, review #14); 72 / 93 designs above median in all three periods (older run; re-check after the fixes). The study's alpha follows the app's
+current notebook** (2026-12-02, after batch 2): our design ranks 150 / 518 / 58 (Sharpe; 2000-09 rank was 49 before
+the batch-2 fixes changed the early benchmark and Homestake); best full-sample alpha t 3.26 < Bonferroni bar 3.86 (exact t); 72 / 93 designs above median in all three periods (older run; re-check after the fixes). The study's alpha follows the app's
 sidebar benchmark (peer fund → GDX; → FTSE Gold Mines once exported).
 
 ## 3. DONE 2026-12-02: assumptions review (`ASSUMPTIONS.md`), all 23 agreed — work plan at the end of this section
@@ -150,9 +149,11 @@ assumptions, not complex throughout).
        Calmar from the opening $1 (tile then matches the chart); #10 Konwave episodes; #11 exact t by window df;
        #12 "significance unavailable"; #13 equality test (no effect on any result); #14 exact-t Bonferroni (3.86);
        #31; #32; #33 exact-host token check; #47 every notebook cell executed.
-    2. Headline-changing (agreed): #1 general rule from the export's `Delisting Date` (Homestake Dec-2001 the only
-       case); #2 GDX stand-in and #29 bond ETFs: missing return = T-bill, as in the strategy. Restate the headline
-       (alpha ≈1.46% → shows 1.5%, t ≈2.52), tests and this file.
+    2. **DONE 2026-12-02:** #1 a month-end market cap is not used if the export's `Delisting Date` falls in that
+       month (company-level, all lines dated; dates outside the data ignored; removes 35 month-end values, changes
+       only Homestake Dec-2001); #2 GDX stand-in keeps month-end weights, a missing return earns T-bill; #29
+       benchmark mixes: a component's data gap earns T-bill (before it starts: blank). Headline restated: alpha
+       1.5% (t 2.52), benchmark 6.88%, strategy 8.378%.
     3. App: #9 Konwave on shared months (strategy 6.61% vs Konwave 9.00% over 276 months), #15-24 (#24 via
        role="heading"), #26-28, #45.
     4. Data/Yahoo: **#6 checked 2026-12-01, see `notes/yahoo-replication-check.md`**: Pan American and Alamos are

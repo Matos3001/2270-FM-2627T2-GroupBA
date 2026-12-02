@@ -568,7 +568,7 @@ def _fake_export(rows, months):
     recs = []
     for r in rows:
         rec = {k: r.get(k) for k in ["Name", "SecId", "Exchange Country", "Business Country",
-                                     "Morningstar Industry", "Investment Type"]}
+                                     "Morningstar Industry", "Investment Type", "Delisting Date"]}
         for d, v in zip(months, r["ret"]):
             rec[f"Monthly Return {d:%Y-%m} USD"] = v
         for d, v in zip(months, r.get("cap", [None] * len(months))):
@@ -639,6 +639,47 @@ def test_morningstar_stale_lines_and_tbill(tmp_path):
     assert mcap["FRZ1"].notna().tolist() == [True, False, False, False]       # frozen months = not trading
     assert np.isnan(rets.loc[months[1], "FRZ1"])
     assert rets["TBILL"].tolist() == pytest.approx([0.001, 0.002, 0.003, 0.004])
+
+
+def test_morningstar_delisting_month_end_not_selectable(tmp_path):
+    """Review #1: delisted during a month -> that month-end's market cap is not used (Homestake, Dec-2001)."""
+    months = pd.date_range("2001-10-31", periods=4, freq="ME")
+    stock = {"Investment Type": "Stock", "Exchange Country": "United States", "Business Country": "United States",
+             "Morningstar Industry": "Gold"}
+    rows = [
+        {**stock, "Name": "Gone Mid-Month", "SecId": "GON1", "Delisting Date": "2001-12-14",
+         "ret": [1.0, 2.0, 3.0, None], "cap": [2000, 2100, 2200, None]},
+        {**stock, "Name": "Bogus Date", "SecId": "BOG1", "Delisting Date": "1900-01-02",
+         "ret": [1.0, 1.0, 1.0, 1.0], "cap": [500, 505, 510, 515]},
+    ]
+    path = tmp_path / "ms.csv"
+    _fake_export(rows, months).to_csv(path, index=False)
+    mcap, rets, _ = core.load_morningstar(str(path), "2001-11-01", "2002-01-31")
+    assert mcap["GON1"].notna().tolist() == [True, True, False, False]       # Dec month-end: already delisted
+    assert rets.loc[months[2], "GON1"] == pytest.approx(0.03)                 # its December return still counts
+    assert mcap["BOG1"].notna().all()                                        # a date outside the data is ignored
+
+
+def test_gdx_stand_in_keeps_weights_and_uses_tbill():
+    """Review #2: a member with no return keeps its month-end weight and earns the T-bill rate."""
+    idx = pd.date_range("2005-01-31", periods=3, freq="ME")
+    mcap = pd.DataFrame({"A": [100.0, 100.0, 100.0], "B": [300.0, 300.0, np.nan]}, index=idx)
+    rets = pd.DataFrame({"A": [np.nan, 0.10, 0.10], "B": [np.nan, np.nan, np.nan]}, index=idx)
+    rf = pd.Series(0.01, index=idx)
+    with_rf = core.cap_weighted_index(rets, mcap, ["A", "B"], rf)
+    assert with_rf.iloc[1] == pytest.approx(0.25 * 0.10 + 0.75 * 0.01)      # B held at its weight, at T-bill
+    assert core.cap_weighted_index(rets, mcap, ["A", "B"]).iloc[1] == pytest.approx(0.10)   # old rule: B dropped
+
+
+def test_benchmark_mix_fills_a_gap_with_tbill():
+    """Review #29: a data gap inside a component's history earns the T-bill rate; before it starts, blank."""
+    idx = pd.date_range("2020-01-31", periods=4, freq="ME")
+    r = pd.DataFrame({"A": [np.nan, 0.02, np.nan, 0.02], "B": [0.0] * 4}, index=idx)
+    rf = pd.Series(0.005, index=idx)
+    m = core.mix_returns(r, {"A": 0.5, "B": 0.5}, "M", rf)
+    assert np.isnan(m.iloc[0])                                               # A has not started yet
+    assert m.iloc[2] == pytest.approx(0.5 * 0.005)                           # gap -> T-bill
+    assert np.isnan(core.mix_returns(r, {"A": 0.5, "B": 0.5}, "M").iloc[2])  # without rf: skipped
 
 
 def test_held_miner_without_return_earns_tbill(data):

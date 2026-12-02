@@ -663,6 +663,23 @@ def _read_table(path: str) -> pd.DataFrame:
     return pd.read_csv(src)
 
 
+def _ms_delisting_month_ends(info: pd.DataFrame, order: list[str], labels: pd.Index,
+                             months: pd.DatetimeIndex) -> dict:
+    """{label: month-end of its delisting month} for companies whose every line has a delisting date
+    inside the loaded months (the latest date counts; dates outside the months, e.g. 1900, are ignored)."""
+    if "Delisting Date" not in info.columns:
+        return {}
+    dates = pd.to_datetime(info["Delisting Date"].reindex(order), errors="coerce")
+    by_label = pd.Series(dates.to_numpy(), index=labels).groupby(level=0)
+    out = {}
+    for lab, d in by_label:
+        if d.notna().all():
+            month_end = d.max() + pd.offsets.MonthEnd(0)
+            if month_end in months:
+                out[lab] = month_end
+    return out
+
+
 def _ms_wide(paths: str | list[str]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Read the export(s): static info per SecId, monthly returns and market caps (USD)."""
     paths = [paths] if isinstance(paths, str) else list(paths)
@@ -729,12 +746,14 @@ def ms_universe(info: pd.DataFrame) -> pd.DataFrame:
     return u
 
 
-def load_morningstar(paths: str | list[str], start: str = START,
-                     end: str = END) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def load_morningstar(paths: str | list[str], start: str = START, end: str = END,
+                     rf_fallback=None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Market caps (USD), monthly USD total returns and the candidate universe from the export.
 
     Returns (mcap, rets, universe); rets also holds the ETF / fund / index rows (with the
-    pre-ETF stand-ins spliced in, see splice_proxies).
+    pre-ETF stand-ins spliced in, see splice_proxies). Risk-free rate: the export's 3-month T-bill
+    index if it covers every month, else `rf_fallback` (a Series, or a function returning one);
+    it is stored in rets.attrs["rf"] and used by the GDX stand-in.
     """
     info, rets, mcap = _ms_wide(paths)
     for sid, (limit, until) in MS_MCAP_LIMIT.items():          # database errors (see above)
@@ -757,6 +776,14 @@ def load_morningstar(paths: str | list[str], start: str = START,
     frozen = (stock_r == 0) & (stock_m == stock_m.shift(1))
     stock_r = stock_r.mask(frozen)
     stock_m = stock_m.mask(stock_r.isna())
+    # Delisted during the month: the month still has a (partial) return, but the company no longer
+    # trades at the month-end, so that month-end's market cap is not used for selection (e.g. Homestake,
+    # delisted 14 Dec 2001). A company counts as delisted only if every line has a delisting date (the
+    # latest counts). Later months have no return and are already excluded above.
+    gone = _ms_delisting_month_ends(info, order, labels, stock_m.index)
+    for lab, month_end in gone.items():
+        if lab in stock_m.columns:
+            stock_m.loc[month_end, lab] = np.nan
 
     # Non-stock rows.
     names = info["Name"].astype(str)
@@ -783,8 +810,13 @@ def load_morningstar(paths: str | list[str], start: str = START,
     keep = (rets.index >= pd.Timestamp(start) - pd.offsets.MonthEnd(1)) & (rets.index <= pd.Timestamp(end))
     rets = rets[keep]
     stock_m = stock_m[stock_m.index.isin(rets.index)]
-    rets = splice_proxies(rets, stock_m, universe)
-    rets.attrs["notes"] = notes
+    rf, from_export = None, False
+    if "TBILL" in rets and rets["TBILL"].iloc[1:].notna().all():
+        rf, from_export = rets["TBILL"], True
+    elif rf_fallback is not None:
+        rf = rf_fallback() if callable(rf_fallback) else rf_fallback
+    rets = splice_proxies(rets, stock_m, universe, rf)
+    rets.attrs.update({"notes": notes, "rf": rf, "rf_from_export": from_export})
     return stock_m, rets, universe
 
 
@@ -801,19 +833,29 @@ ETF_EXPENSE = {"GDX": 0.0051, "GLD": 0.0040, "SHY": 0.0015, "IEI": 0.0015, "IEF"
                "TLH": 0.0015, "TLT": 0.0015, "AGG": 0.0003, "ACWI": 0.0032}
 
 
-def cap_weighted_index(rets: pd.DataFrame, mcap: pd.DataFrame, members: list[str]) -> pd.Series:
-    """Monthly return of a market-cap-weighted index of `members` (weights = previous month-end cap)."""
+def cap_weighted_index(rets: pd.DataFrame, mcap: pd.DataFrame, members: list[str],
+                       rf: pd.Series | None = None) -> pd.Series:
+    """Monthly return of a market-cap-weighted index of `members` (weights = previous month-end cap).
+
+    A member held at the previous month-end (it had a market cap) but with no return this month (taken
+    over, delisted, a data gap) earns the T-bill rate `rf` that month, as in the strategy (assumption #5);
+    the weights are those of the month-end, not re-spread over the members that happen to have a return.
+    Without `rf`, such members are left out of that month.
+    """
     cols = [c for c in members if c in rets.columns and c in mcap.columns]
     w = mcap[cols].shift(1)
     r = rets[cols]
+    if rf is not None:
+        r = r.where(r.notna() | w.isna(), rf.reindex(r.index), axis=0)
     w = w.where(r.notna())
     return (w * r).sum(axis=1, min_count=1) / w.sum(axis=1, min_count=1)
 
 
 def splice_proxies(rets: pd.DataFrame, mcap: pd.DataFrame | None = None,
-                   universe: pd.DataFrame = UNIVERSE) -> pd.DataFrame:
+                   universe: pd.DataFrame = UNIVERSE, rf: pd.Series | None = None) -> pd.DataFrame:
     """Fill each ETF's months before its first return with its stand-in (see above).
 
+    rf: monthly T-bill return, used by the GDX stand-in for members without a return that month.
     Records the switch-over month per ETF in rets.attrs["proxy_until"] (None = stand-in only).
     """
     rets = rets.copy()
@@ -827,7 +869,7 @@ def splice_proxies(rets: pd.DataFrame, mcap: pd.DataFrame | None = None,
     if mcap is not None:
         miners = [c for c in universe.index[universe["metal"].isin(["gold", "silver"])] if c in mcap.columns]
         if miners:
-            stand_ins["GDX"] = cap_weighted_index(rets, mcap, miners) - ETF_EXPENSE["GDX"] / 12
+            stand_ins["GDX"] = cap_weighted_index(rets, mcap, miners, rf) - ETF_EXPENSE["GDX"] / 12
     until = {}
     for etf, proxy in stand_ins.items():
         if etf in rets.columns and rets[etf].notna().any():
@@ -870,15 +912,13 @@ def _load_source(start, end, source, morningstar_files, months) -> dict:
     if source == "morningstar":
         if not morningstar_files:
             raise ValueError("Set MORNINGSTAR_FILES to the export's URL(s) or path(s) to use source='morningstar'")
-        mcap, rets, universe = load_morningstar(morningstar_files, start, end)
+        mcap, rets, universe = load_morningstar(morningstar_files, start, end,
+                                                rf_fallback=lambda: load_rf(start, end).reindex(months))
         proxy_until, notes = rets.attrs.get("proxy_until", {}), rets.attrs.get("notes", {})
-        tbill = rets["TBILL"].reindex(months) if "TBILL" in rets else None
-        if tbill is not None and tbill.iloc[1:].notna().all():
-            rf = tbill.rename("rf")                    # T-bill index return of each month
-            notes["rf"] = "Risk-free rate: 3-month T-bill index from the Morningstar export"
-        else:
-            rf = load_rf(start, end).reindex(months)
-            notes["rf"] = "Risk-free rate: 13-week T-bill yield (^IRX) from Yahoo Finance"
+        rf = rets.attrs.pop("rf").reindex(months).rename("rf")     # T-bill return of each month
+        notes["rf"] = ("Risk-free rate: 3-month T-bill index from the Morningstar export"
+                       if rets.attrs.pop("rf_from_export") else
+                       "Risk-free rate: 13-week T-bill yield (^IRX) from Yahoo Finance")
         mcap, rets = _finish(mcap, rets, months, universe)
         none = pd.DataFrame(False, index=months, columns=universe.index)
         return {"mcap": mcap, "returns": rets, "rf": rf, "backfilled": none, "source": "morningstar",
@@ -1059,12 +1099,19 @@ def backtest(data: dict, miner_weight: float = 0.40, n: int = 10, bond: str | di
             "weights": pd.DataFrame(w_hist, index=idx, columns=assets), "holdings": holdings}
 
 
-def mix_returns(r: pd.DataFrame, weights: dict, freq: str = "Q") -> pd.Series:
+def mix_returns(r: pd.DataFrame, weights: dict, freq: str = "Q", rf: pd.Series | None = None) -> pd.Series:
     """Monthly returns of a fixed-weight mix, reset to its weights on the same month-ends as
-    the strategy (rebalance_dates) and drifting with returns in between; no costs."""
+    the strategy (rebalance_dates) and drifting with returns in between; no costs.
+
+    rf: a component's missing month inside its history (a data gap) earns the T-bill rate, as a held
+    asset does in the strategy; months before a component starts or after it ends stay blank."""
     cols = list(weights)
     target = np.array([weights[c] for c in cols], dtype=float)
-    R = r[cols].to_numpy(dtype=float)
+    comp = r[cols]
+    if rf is not None:
+        gap = comp.isna() & comp.ffill().notna() & comp.bfill().notna()
+        comp = comp.mask(gap, pd.DataFrame({c: rf.reindex(comp.index) for c in cols}))
+    R = comp.to_numpy(dtype=float)
     reset_months = {"M": range(1, 13), "Q": (3, 6, 9, 12), "A": (12,)}[freq]
     reset = r.index.month.isin(reset_months)       # weights reset after these month-ends
     w, out = target.copy(), np.full(len(r), np.nan)
@@ -1086,12 +1133,13 @@ def benchmarks(data: dict, index: pd.DatetimeIndex, freq: str = BENCH_FREQ) -> p
     """Monthly returns of the comparison portfolios. Mixes are rebalanced at `freq` (same
     month-ends as the strategy), with no costs; single ETFs are held as they are."""
     r = data["returns"].reindex(index)
+    rf = data["rf"].reindex(index) if "rf" in data else None    # fills a component's data gaps
     out = pd.DataFrame({
-        PRIMARY_BENCH: mix_returns(r, {"GDX": 0.4, "IEF": 0.6}, freq),
+        PRIMARY_BENCH: mix_returns(r, {"GDX": 0.4, "IEF": 0.6}, freq, rf),
         "GDX (VanEck Gold Miners)": r["GDX"],
         "Gold (GLD; LBMA gold before 2004)": r["GLD"],
-        "60/40 ACWI/AGG": mix_returns(r, {"ACWI": 0.6, "AGG": 0.4}, freq),
-        "40/60 ACWI/AGG": mix_returns(r, {"ACWI": 0.4, "AGG": 0.6}, freq),
+        "60/40 ACWI/AGG": mix_returns(r, {"ACWI": 0.6, "AGG": 0.4}, freq, rf),
+        "40/60 ACWI/AGG": mix_returns(r, {"ACWI": 0.4, "AGG": 0.6}, freq, rf),
         "100% IEF": r["IEF"],
     })
     for label, name in COMPARATORS.items():       # peer funds, when their data is loaded
