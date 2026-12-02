@@ -70,6 +70,7 @@ UNIVERSE = pd.DataFrame(
         ("WDO.TO",  "Wesdome Gold Mines",          "Canada",        "CAD", False),
         ("GMIN.TO", "G Mining Ventures",           "Canada",        "CAD", False),
         ("PLZL.ME", "Polyus",                      "Russia",        "RUB", False),
+        ("2259.HK", "Zijin Gold International",    "Hong Kong",     "HKD", False),   # listed Sep-2025
         ("WPM",     "Wheaton Precious Metals",     "Canada",        "USD", True),
         ("FNV",     "Franco-Nevada",               "Canada",        "USD", True),
         ("RGLD",    "Royal Gold",                  "United States", "USD", True),
@@ -150,7 +151,8 @@ DEVELOPED_FROM = {"AU": "2023-09-30"}
 MARKETS = "developed"         # default filter: "developed" HQs only, or "all"
 
 # USD per unit of currency; GBp (pence) prices are divided by 100 first.
-FX_TICKERS = {"AUD": "AUDUSD=X", "CAD": "CADUSD=X", "RUB": "RUBUSD=X", "GBp": "GBPUSD=X", "MXN": "MXNUSD=X"}
+FX_TICKERS = {"AUD": "AUDUSD=X", "CAD": "CADUSD=X", "RUB": "RUBUSD=X", "GBp": "GBPUSD=X", "MXN": "MXNUSD=X",
+              "HKD": "HKDUSD=X"}
 FX_SCALE = {"GBp": 0.01}
 
 # Holdings a foreign investor lost access to. The position is written down to zero in
@@ -437,17 +439,38 @@ def _check_share_counts(yfs: pd.Series, sec: pd.Series) -> tuple[pd.Series, pd.S
     return yfs[(ratio > 0.5) & (ratio < 2.0)], sec
 
 
+def _fill_share_counts(yfs: pd.Series, sec: pd.Series, months: pd.DatetimeIndex,
+                       listed_later: bool) -> tuple[pd.Series, pd.Series]:
+    """Monthly counts from the accepted Yahoo and SEC counts (Yahoo first), carried forward.
+
+    Before the first known count: a company already trading when the replication starts gets its earliest
+    count back-filled (Yahoo's share history starts years later for many companies; flagged as a disclosed
+    look-ahead). A company that starts trading later (listed_later) gets no count, so no market cap, until its
+    first count is known: it becomes selectable then, as in the Morningstar data.
+    Returns (counts, back-filled flags) on `months`.
+    """
+    s = yfs.combine_first(sec).reindex(yfs.index.union(sec.index).union(months)).sort_index()
+    known = s.ffill()
+    if listed_later:
+        return known.reindex(months), pd.Series(False, index=months)
+    return known.bfill().reindex(months), known.isna().reindex(months).fillna(False)
+
+
 def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START, end: str = END,
-                last_price: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+                last_price: dict | None = None,
+                first_price: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Monthly share counts known at each month-end, on a split-adjusted basis.
 
     Priority: Yahoo where it has a plausible value that month, else SEC EDGAR, else the
     last known count carried forward. Before a ticker's first known count, its earliest
-    count is back-filled; `flags` marks those cells (a disclosed look-ahead assumption).
+    count is back-filled if it was already trading when the replication starts; `flags` marks
+    those cells (a disclosed look-ahead assumption). See _fill_share_counts.
 
     last_price: last month-end with a price, per ticker. For a stock whose Yahoo prices
     stop early (e.g. Polyus, cut off in 2022), splits after that date were never applied
     to its prices, so they are not applied to its share counts either.
+    first_price: first month-end with a price, per ticker; a later first price than the
+    replication's first month means the company listed later (no back-fill).
     """
     out, flags = {}, {}
     fetch_start = str(pd.Timestamp(start).year - 1) + "-01-01"
@@ -463,12 +486,8 @@ def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START
             splits = splits[splits.index <= lp]
         sec = _monthly_sec_shares(_shares_edgar(t), splits)
         yfs, sec = _check_share_counts(_monthly_yahoo_shares(_shares_yf(t, fetch_start, end), splits), sec)
-        s = yfs.combine_first(sec).reindex(yfs.index.union(sec.index).union(months)).sort_index()
-        known = s.ffill()
-        backfilled = known.isna()
-        filled = known.bfill()
-        out[t] = filled.reindex(months)
-        flags[t] = backfilled.reindex(months)
+        fp = (first_price or {}).get(t)
+        out[t], flags[t] = _fill_share_counts(yfs, sec, months, listed_later=fp is not None and fp > months[1])
     return pd.DataFrame(out), pd.DataFrame(flags).fillna(False).astype(bool)
 
 
@@ -551,7 +570,7 @@ MS_TICKERS = {
     "0P0000A13M": "GMD.AX", "0P00006WXN": "SBM.AX", "0P0000FZ4K": "CMM.AX", "0P00019B0B": "WGX.AX",
     "0P00005S05": "EDV.TO", "0P0001HFTM": "EDV.TO", "0P00005S70": "LUG.TO", "0P00005S2Z": "CG.TO",
     "0P000093VK": "OGC.TO", "0P00005RNV": "DPM.TO", "0P0000S2WE": "KNT.TO", "0P00005RRY": "WDO.TO",
-    "0P0001IM2W": "GMIN.TO", "0P0000VPDO": "PLZL.ME", "0P00006888": "WPM", "0P0000A2JG": "FNV",
+    "0P0001IM2W": "GMIN.TO", "0P0000VPDO": "PLZL.ME", "0P0001XNDG": "2259.HK", "0P00006888": "WPM", "0P0000A2JG": "FNV",
     "0P000004QF": "RGLD", "0P00013635": "OR", "0P0001MJ1X": "TFPM", "0P00006862": "NG", "0P0000687Z": "SA",
     "0P0000686K": "PAAS", "0P000001C1": "CDE", "0P000002N3": "HL", "0P00005SQS": "AG", "0P00005SR7": "FSM",
     "0P000085VG": "EXK", "0P00005RZL": "SVM", "0P0000GFJ6": "AYA.TO", "0P000090T7": "HOC.L",
@@ -1009,7 +1028,8 @@ def _load_source(start, end, source, morningstar_files, months) -> dict:
     px = load_prices(miners + list(BOND_ETFS) + BENCH_TICKERS, start, end)
     px = {k: v.reindex(months) for k, v in px.items()}
     last_price = {t: px["close"][t].last_valid_index() for t in miners}
-    shares, backfilled = load_shares(miners, months, start, end, last_price)
+    first_price = {t: px["close"][t].first_valid_index() for t in miners}     # a later first price = a new listing
+    shares, backfilled = load_shares(miners, months, start, end, last_price, first_price)
     close_m = px["close"][miners]
     mcap = close_m * shares[miners].reindex(columns=miners)
     mcap = mcap.where(close_m.notna())            # no market cap without a traded price
@@ -1231,7 +1251,7 @@ def benchmarks(data: dict, index: pd.DatetimeIndex, freq: str = BENCH_FREQ) -> p
 
 
 STUDY_IN_START = "2010-01-01"   # parameter study: designs are ranked on 2010-2017 (the study's
-STUDY_SPLIT = "2017-12-31"      # original Yahoo-era setup), checked on 2018-2026 and on 2000-2009
+STUDY_SPLIT = "2017-12-31"      # original Yahoo-era setup), checked from 2018 to END and on 2000-2009
 
 
 def param_study(data: dict, grid: dict | None = None, split: str = STUDY_SPLIT,
@@ -1245,7 +1265,7 @@ def param_study(data: dict, grid: dict | None = None, split: str = STUDY_SPLIT,
     and alpha t-stat over four periods (column suffix):
       full  the whole sample;
       in    in-sample, in_start <= date <= split (2010-2017): the ranking period;
-      out   out-of-sample after the split (2018-2026);
+      out   out-of-sample after the split (2018 to the end of the data);
       pre   out-of-sample before in_start (2000-2009; Morningstar data only, NaN when the
             data start later, e.g. Yahoo from 2010).
     rank_in: 1 = highest in-sample Sharpe ratio.

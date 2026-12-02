@@ -988,15 +988,16 @@ with tab_study:
 # ---------------------------------------------------------------- methodology
 with tab_meth:
     card_title("Data")
-    st.markdown("""
-* **Morningstar data (main results, Feb-2000 to Oct-2026):** monthly total returns and month-end market caps from a
+    st.markdown(f"""
+* **Morningstar data (main results, {pd.Timestamp(core.START):%b-%Y} to {pd.Timestamp(core.END):%b-%Y}):** monthly total returns and month-end market caps from a
   Morningstar Direct export covering every gold and silver miner, **including delisted and acquired ones**, so the
   top 10 is chosen from the companies that existed at each date. Hand-made inputs (royalty companies, HQ
   corrections, duplicate share lines, database errors) are listed in the code with their reasons. Market caps of a
   few companies start after their returns (e.g. Kinross from Dec-2003), and some large 2000-03 miners are missing.
 * **Yahoo API-only replication (2010 onward):** prices, share counts and FX from `yfinance` and the SEC EDGAR API;
   market cap = split-adjusted close × latest known share count (each count checked with past information only; an SEC
-  count 10 times away from recent counts is rejected as a units error; early counts back-filled, a disclosed look-ahead).
+  count 10 times away from recent counts is rejected as a units error; for companies trading in 2010, early counts are
+  back-filled, a disclosed look-ahead; a company listed later counts from its first known share count).
   Miners acquired during the sample have no Yahoo history and can never be selected. Its gap to the Morningstar run
   mixes those missing companies, the back-filled share counts and errors in the free data, so it is a data-source
   comparison, not a clean estimate of survivorship bias.

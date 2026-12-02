@@ -1,19 +1,28 @@
 # Project state — tracker and handoff (FM 2270 group assignment, gold-miner strategy)
 
-Last updated: **2026-12-02**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md` (all 23
-assumptions agreed, with sources). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
+Last updated: **2026-12-02 (before a compact)**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md`
+(all 23 assumptions agreed, with sources).
+
+**WHERE WE ARE (2026-12-02):** work-plan steps 1-4, 6 and 8 are DONE (source checks; all 49 ChatGPT-review items
+except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
+went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time, 25/25 cells) and,
+where relevant, `app.py`; 83 tests pass. All commits since `ee76951` are LOCAL ONLY: push when the user says (the app
+and Colab still run `ee76951` until then). NEXT: step 5 (user's Morningstar export), step 7 (report doc refresh,
+prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
+delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
+blocked Claude from removing it). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
 and the WORK PLAN · 4 Pending actions (by owner) · 5 Decisions log · 6 Assignment · 7 Files and commands ·
 8 Data handling · 9 Notebook structure · 10 Working rules and lessons.
 
 ## 1. Where things live
 | What | Where | Status |
 |---|---|---|
-| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`; GitHub at `ee76951`; uncommitted since: `ASSUMPTIONS.md`, `PROJECT_STATE.md`, `morningstar/EXPORT_INSTRUCTIONS.md`, `notes/` |
+| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`; GitHub still at `ee76951`; 11 local commits since (2026-12-02), NOT pushed — see `git log ee76951..HEAD` |
 | ChatGPT-review sign-off page | https://claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb | the user's tick and comment per item (db collection `responses`) |
 | Repo (GitHub, PRIVATE) | https://github.com/Matos3001/2270-FM-2627T2-GroupBA | commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>` (repo-local config); Git Credential Manager holds the sign-in |
 | Streamlit app (private) | https://goldminers.streamlit.app/ | deployed 2026-11-27 from `main`; redeploys on push; graders must be invited by email; sleeps after 12 h idle |
 | Colab | `FM_backtest.ipynb` uploaded to Colab + secret `GITHUB_TOKEN` | Test 1 (no token → clear message) and Test 2 (with token) both passed 2026-11-27 |
-| Group progress report (Claude doc) | https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo | **STALE**: still 0.15% fee, 8.3% CAGR, t 2.36; refresh after the assumptions review |
+| Group progress report (Claude doc) | https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo | **STALE**: still 0.15% fee, 8.3% CAGR, t 2.36; refresh in work-plan step 7 (headline now 8.4%, alpha 1.5%, t 2.52) |
 | Old folder (backup only) | `...\OneDrive - Harrington Cooper\...\Group Project\code` | not updated any more; user may archive it |
 | Course brief | `2270_FM_group_assignment_v2.pdf`, in the OneDrive course folder | outside the repo |
 
@@ -33,9 +42,10 @@ Share classes (all-in = fund fee + IEF's own fee on the 60% sleeve + trading cos
 0.08%, alpha t 2.52), standard 0.30% (0.18%, t 2.35), retail 0.45% (0.33%, t 2.09).
 By period: 2000-09 CAGR 14.4% vs 11.2% (alpha t 2.22); 2010-26 5.0% vs 4.4% (t 1.10). Turnover 47% a year two-way,
 trading costs about 0.03% a year.
-Launched Jun-2006 (GDX's first full month, user's choice): 5.98% vs 4.93%. Yahoo 2010+ (current fee): CAGR 5.8%,
-alpha 1.4% (t 2.16) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison, not a survivorship
-estimate** (review #6; `notes/yahoo-replication-check.md`). Gold 9.9%, GDX 8.2% (full sample). **Konwave only over
+Launched Jun-2006 (GDX's first full month, user's choice): 5.98% vs 4.93%. Yahoo 2010+: CAGR 5.8%, alpha 1.4%
+(t 2.14) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison** (#22). Clean window from Jul-2017 (no
+back-filled Yahoo holding): Yahoo 8.6% vs Morningstar 8.0%, of which **~0.4 pt is survivorship** (the Yahoo list lacks
+only acquired companies); `notes/yahoo-replication-check.md`. Gold 9.9%, GDX 8.2% (full sample). **Konwave only over
 the 276 months both exist (Nov-2003 – Oct-2026): Konwave 9.0% vs the strategy 6.6%**; like for like, our miner
 selection at 100% made 9.1% (assumption #23). Strategy vs 60/40 ACWI/AGG (audited, no error; measured at the earlier
 0.15% fee): 8.3% vs 5.9% overall, 14.3% vs 3.5% in 2000-09, 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present
@@ -82,9 +92,9 @@ assumptions, not complex throughout).
    portfolio interest (W-8BEN-E, FATCA-compliant). **US treaty eligibility (S5):** an Irish fund is a treaty
    resident, but gets 15% on US dividends only with a listed, regularly traded share class (ETF) or ≥50% Irish/US
    ownership; otherwise 30% (cost ≤ ~0.1%/yr, estimated). Canada for funds not confirmed.
-2. **ChatGPT-review fixes**, batches 1-6 in Section 4 item 10, plus the items the review added: "Treasuries held
-   directly" sensitivity (#14); notebook wording for #39 (no market impact) and #40 (bond sleeve held directly).
-   Tests after each batch; headline restated after batch 2.
+2. **DONE 2026-12-02: ChatGPT-review fixes**, batches 1-6 (Section 4 item 10), #39 and #40 wording; only #34
+   remains (needs the export's T-bill index; git tag at submission). **Still open from this step:** the "Treasuries
+   held directly" sensitivity (#14; ICE 7-10y index, Mar-2016+) — not yet built.
 3. **DONE 2026-12-02: every `ASSUMPTIONS.md` figure re-measured** after the review fixes. Conclusions unchanged;
    one claim corrected: at the 0.2% hard close a 4% position reached **1.1%** of the smallest holding's cap once
    (Gabriel Resources, Mar-2002, after the delisting rule removed Homestake), not "never above ~1%"; the old
@@ -106,6 +116,26 @@ assumptions, not complex throughout).
    end date or design change. Each finding: make it computed, or state why it is fixed (a design decision). Test
    with a later end date, the Yahoo source and a custom design. Found so far: #17 holdings listed at 0% miners
    (fixed in the engine 2026-12-02); the peer start "Dec-2003" (now read from the data).
+   **DONE 2026-12-02 (user approved all):** period labels now computed (notebook code cells from START, the study
+   settings and END; text cells from core.END at build time; app Methodology from core.START/END; core docstrings
+   generic), re-tested with END = Dec-2025; Zijin Gold International (2259.HK, HKD) added to the Yahoo list (Yahoo
+   has prices from Sep-2025 and share counts from Oct-2025; Morningstar results unchanged, label only). New rule
+   (user approved): back-filling only for companies trading when the replication starts; later listings become
+   selectable once their first count is known (`_fill_share_counts`). Clean window stays Jul-2017; #22 updated.
+   **REVIEW** (scan + notebook run with END = Dec-2025 in a scratch copy + app on Yahoo and custom
+   designs; all ran without errors). Findings:
+   - *To make computed (they do not follow END):* (a) notebook labels "2018-2026"/"2018-26" (regimes table, study
+     tables and findings, rank/Sharpe column names), "2010-2026" (split-table rows) and "2000-2026"; (b) notebook
+     prose with those ranges (5 places); (c) app Methodology "Feb-2000 to Oct-2026"; (d) core docstrings "2018-2026".
+   - *Limitation, decision for the user:* the Yahoo replication's universe is our static list, which cannot know
+     later listings (Zijin Gold International, 2025, held by Morningstar from Dec-2025): add it to the list, or
+     leave it and keep it disclosed (#22).
+   - *Design decisions written as constants (keep, they are choices):* the study's in-sample 2010-17 and early
+     out-of-sample 2000-09 periods and the regime boundaries tied to them; the design (40%, N = 10, equal weight,
+     quarterly, IEF); the 720-design grid; dated data rules (AngloGold move, Russia write-off, cleaning tables);
+     `END` itself (the brief asks for explicit dates).
+   - *Already dynamic (checked):* headline and every computed finding, the Jun-2006 start, the Jul-2017 clean
+     window, the peer start, fee labels, the app's study periods and its Yahoo mode.
 9. **Before submission (added 2026-12-02):** AI_USE_LOG rows for all of this session's work (assumptions review,
    review verification, Yahoo check, sign-off page, source checks — none logged yet; AGENTS rule 8); fill the
    notebook's `[group name]` / `[names]`; final fresh-Colab run (Tests 1 and 2 again) and app check after the last

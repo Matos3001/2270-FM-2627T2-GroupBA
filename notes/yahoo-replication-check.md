@@ -132,6 +132,15 @@ Built up one Yahoo ingredient at a time on the Morningstar run (same months, sam
 - **Returns are nearly identical:** same stock, same month, Yahoo minus Morningstar has a median absolute gap of
   0.31 pt (dividend timing, month-end FX) and a mean of -0.008 pt a month; GDX +0.007, IEF +0.001 pt a month.
 
+## Later listings (2026-12-02)
+Zijin Gold International (2259.HK, listed 30 Sep 2025) was added to our Yahoo list in the "all code dynamic" review.
+The old rule back-filled its first share count (Oct 2025) to its listing month, so the Yahoo run bought it at the
+Sep-2025 rebalance with a count from the future, and that one late back-fill moved the clean window to Jan 2026. New
+rule (group lead, 2026-12-02): back-filling applies only to companies already trading when the replication starts;
+a company that lists later becomes selectable once its first count is known, as in Morningstar. Result: Zijin first
+held in Dec 2025 in both sources; clean window back to Jul 2017; Yahoo 2010-26 5.8%, alpha 1.4% (t 2.14); clean window
+Yahoo 8.6% vs Morningstar 8.0%, of which about 0.4 pt is the universe (now only acquired companies).
+
 ## Data excerpt (Hecla Mining, HL)
 | Month-end | Shares used (m) | Close ($) | Yahoo cap ($bn) | Morningstar cap ($bn) |
 |---|---|---|---|---|

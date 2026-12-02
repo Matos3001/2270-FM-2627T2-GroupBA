@@ -11,6 +11,7 @@ import nbformat as nbf
 
 HERE = Path(__file__).parent
 core_src = (HERE / "core.py").read_text(encoding="utf-8")
+END_YEAR = re.search(r'^END = "(\d{4})-', core_src, flags=re.M).group(1)   # text cells follow core.END
 
 
 def assumptions_rows() -> list[tuple[str, str, str]]:
@@ -154,8 +155,10 @@ def num(dp=2, pct=False, signed=False, scale=1.0, suffix=""):
     return f
 
 
-REGIMES = [("2000-2009", "2000-01-01", "2009-12-31"), ("2010-2017", "2010-01-01", "2017-12-31"),
-           ("2018-2026", "2018-01-01", END)]                # the periods of the parameter study
+Y0, Y_IN, Y_SPLIT, Y_END = (int(x[:4]) for x in (START, STUDY_IN_START, STUDY_SPLIT, END))
+REGIMES = [(f"{Y0}-{Y_IN - 1}", f"{Y0}-01-01", f"{Y_IN - 1}-12-31"), (f"{Y_IN}-{Y_SPLIT}", STUDY_IN_START, STUDY_SPLIT),
+           (f"{Y_SPLIT + 1}-{Y_END}", f"{Y_SPLIT + 1}-01-01", END)]   # the parameter study's periods
+P_PRE, P_IN, P_OUT = (f"{a}-{b % 100:02d}" for a, b in ((Y0, Y_IN - 1), (Y_IN, Y_SPLIT), (Y_SPLIT + 1, Y_END)))
 PCT1, PCT1S, RATIO2, INT0 = num(1, pct=True), num(1, pct=True, signed=True), num(2), num(0)
 BP1 = num(1, scale=1e4, suffix=" bp")                              # a fraction of capital shown in basis points
 PERF_FMT = {"CAGR": PCT1, "Mean return (ann.)": PCT1, "Ann. volatility": PCT1, "Sharpe ratio": RATIO2,
@@ -485,7 +488,7 @@ plt.show()"""),
 
     md(sec("regime", "Returns by regime") + f"""
 The three periods are those of the parameter study ({ref("study")}): 2000-2009 was not seen until the design was
-fixed, 2010-2017 is the study's in-sample period and 2018-2026 its second out-of-sample period. Alpha and its
+fixed, 2010-2017 is the study's in-sample period and 2018-{END_YEAR} its second out-of-sample period. Alpha and its
 t-statistic are measured against 40% GDX / 60% IEF inside each period."""),
     code("""reg = {}
 for label, lo, hi in REGIMES + [("Full sample", START, END)]:
@@ -614,9 +617,9 @@ vs market-cap weighting, developed-market HQs only vs all, silver miners in or o
 
 Designs are compared on the **Sharpe ratio**, so a higher miner share does not win simply by taking more risk. To
 check for **selection bias**, they are ranked **in-sample on 2010-2017** (the period the study was first set up on,
-with the API data from 2010) and evaluated on two **out-of-sample periods**: **2018-2026** and **2000-2009** (added
+with the API data from 2010) and evaluated on two **out-of-sample periods**: **2018-{END_YEAR}** and **2000-2009** (added
 with the Morningstar data). A robust design ranks well in every period; a lucky one does not. Each period is only
-8-10 years and roughly one phase of the gold cycle (2000-2009 bull market, 2011-2015 bust, 2018-2026 recovery), so
+8-10 years and roughly one phase of the gold cycle (2000-2009 bull market, 2011-2015 bust, 2018-{END_YEAR} recovery), so
 single-period rankings are noisy.
 
 **How our design was chosen.** The core rule (40% in miners, the 10 largest, equal weight, IEF) was the group's
@@ -624,11 +627,11 @@ first choice, made before any backtest. Royalty companies were in the universe f
 added after checking GDX's holdings, so that the universe matches the benchmark's; the developed-market HQ filter
 formalises the group's original "no high-risk countries" rule (MSCI classification); quarterly rebalancing was
 argued for before testing and confirmed when a first test showed high turnover with monthly rebalancing. These
-refinements were made while a 2010-2026 backtest was available (the developed-HQ and rebalancing variants were
+refinements were made while a 2010-{END_YEAR} backtest was available (the developed-HQ and rebalancing variants were
 backtested), but the group did not choose any of them on returns. The years **2000-2009** were not seen until the
 design was fixed: the cleanest out-of-sample test of the whole design ({ref("checks")}). The parameter study itself was
 run after the design was fixed and was not used to choose it."""),
-    code("""study = param_study(data)        # in = STUDY_IN_START..STUDY_SPLIT (2010-2017); out = 2018-; pre = 2000-2009
+    code("""study = param_study(data)        # in = STUDY_IN_START..STUDY_SPLIT; out = after STUDY_SPLIT; pre = before STUDY_IN_START
 for p in ["out", "pre"]:
     study[f"rank_{p}"] = study[f"sharpe_{p}"].rank(ascending=False, method="first").astype(int)
 params = ["miner_weight", "n", "weighting", "markets", "include_silver", "include_royalty"]
@@ -638,12 +641,12 @@ d = study[is_default & (study["miner_weight"].round(2) == 0.4) & (study["n"] == 
 rho = lambda a, b: study[f"sharpe_{a}"].corr(study[f"sharpe_{b}"], method="spearman")
 t_bonf = t_critical(len(strat), 0.05, tests=len(study), two_sided=False)   # one-sided 5%, Bonferroni, exact t
 finding(f"Design rankings are unstable across periods: the Sharpe-ratio rank correlation is {rho('in', 'out'):+.2f} "
-        f"between 2010-17 and 2018-26 and {rho('in', 'pre'):+.2f} between 2010-17 and 2000-09. Our design ranks "
-        f"{int(d['rank_in'])}, {int(d['rank_out'])} and {int(d['rank_pre'])} of {len(study)} in 2010-17, 2018-26 and "
-        f"2000-09. The best full-sample alpha t-stat of any design is {study['tstat_full'].max():.2f}, below the "
+        f"between {P_IN} and {P_OUT} and {rho('in', 'pre'):+.2f} between {P_IN} and {P_PRE}. Our design ranks "
+        f"{int(d['rank_in'])}, {int(d['rank_out'])} and {int(d['rank_pre'])} of {len(study)} in {P_IN}, {P_OUT} and "
+        f"{P_PRE}. The best full-sample alpha t-stat of any design is {study['tstat_full'].max():.2f}, below the "
         f"multiple-testing bar of {t_bonf:.2f}.")
-panels = [("sharpe_full", "Full sample"), ("sharpe_in", "In-sample 2010-17"),
-          ("sharpe_out", "Out-of-sample 2018-26"), ("sharpe_pre", "2000-09")]
+panels = [("sharpe_full", "Full sample"), ("sharpe_in", f"In-sample {P_IN}"),
+          ("sharpe_out", f"Out-of-sample {P_OUT}"), ("sharpe_pre", P_PRE)]
 heats = {col: study[is_default].pivot(index="n", columns="miner_weight", values=col) for col, _ in panels}
 vmin, vmax = min(np.nanmin(h.values) for h in heats.values()), max(np.nanmax(h.values) for h in heats.values())
 cmap = mpl.colors.LinearSegmentedColormap.from_list("seq", SEQUENTIAL)
@@ -662,8 +665,8 @@ for ax, (col, lab) in zip(axes, panels):
     ax.set_xlabel("Share of capital in miners, %")
 axes[0].set_ylabel("Number of miners (N)")
 best_w = {col: heats[col].stack().idxmax()[1] for col, _ in panels}
-titled(fig, f"The best share in miners is {best_w['sharpe_in']:.0%} in 2010-17, {best_w['sharpe_out']:.0%} in 2018-26 and "
-            f"{best_w['sharpe_pre']:.0%} in 2000-09 (our design outlined)")
+titled(fig, f"The best share in miners is {best_w['sharpe_in']:.0%} in {P_IN}, {best_w['sharpe_out']:.0%} in {P_OUT} and "
+            f"{best_w['sharpe_pre']:.0%} in {P_PRE} (our design outlined)")
 fig.colorbar(im, ax=axes, shrink=0.8, pad=0.01); plt.show()
 small("Sharpe ratio of every design with equal weight, developed HQ, silver and royalty included, in four periods. "
       "The colour scale is the same in every panel.")
@@ -674,10 +677,10 @@ DIM = {"miner_weight": "Share of capital in miners", "n": "Number of miners (N)"
 CHOICE = {"weighting": {"equal": "Equal", "mcap": "Market cap"}, "markets": {"developed": "Developed only", "all": "All markets"},
           "include_silver": {True: "Included", False: "Excluded"}, "include_royalty": {True: "Included", False: "Excluded"}}
 DESIGN_NAMES = {"miner_weight": "Miners", "n": "N", "weighting": "Weighting", "markets": "HQ", "include_silver": "Silver",
-                "include_royalty": "Royalty", "rank_in": "Rank 2010-17", "rank_out": "Rank 2018-26",
-                "rank_pre": "Rank 2000-09", "sharpe_in": "Sharpe 2010-17", "sharpe_out": "Sharpe 2018-26",
-                "sharpe_pre": "Sharpe 2000-09", "sharpe_full": "Sharpe full", "tstat_in": "t-stat 2010-17",
-                "tstat_out": "t-stat 2018-26", "tstat_pre": "t-stat 2000-09", "tstat_full": "t-stat full"}
+                "include_royalty": "Royalty", "rank_in": f"Rank {P_IN}", "rank_out": f"Rank {P_OUT}",
+                "rank_pre": f"Rank {P_PRE}", "sharpe_in": f"Sharpe {P_IN}", "sharpe_out": f"Sharpe {P_OUT}",
+                "sharpe_pre": f"Sharpe {P_PRE}", "sharpe_full": "Sharpe full", "tstat_in": f"t-stat {P_IN}",
+                "tstat_out": f"t-stat {P_OUT}", "tstat_pre": f"t-stat {P_PRE}", "tstat_full": "t-stat full"}
 DESIGN_FMT = {"Miners": num(0, pct=True), "N": INT0, **{n: INT0 for n in DESIGN_NAMES.values() if n.startswith("Rank")},
               **{n: RATIO2 for n in DESIGN_NAMES.values() if n.startswith(("Sharpe", "t-stat"))}}
 
@@ -693,20 +696,20 @@ def design_view(df):
     for c in ("include_silver", "include_royalty"):
         v[c] = np.where(v[c], "Yes", "No")
     return v.rename(columns=DESIGN_NAMES)"""),
-    code("""PERIOD_NAMES = {"sharpe_full": "Full sample", "sharpe_in": "In-sample 2010-17",
-                "sharpe_out": "Out-of-sample 2018-26", "sharpe_pre": "2000-09"}
+    code("""PERIOD_NAMES = {"sharpe_full": "Full sample", "sharpe_in": f"In-sample {P_IN}",
+                "sharpe_out": f"Out-of-sample {P_OUT}", "sharpe_pre": P_PRE}
 marg = [{"Dimension": DIM[p], "Choice": choice(p, k), **dict(zip(PERIOD_NAMES.values(), v))}
         for p in params for k, v in study.groupby(p)[list(PERIOD_NAMES)].mean().iterrows()]
 show(pd.DataFrame(marg).set_index(["Dimension", "Choice"]), {n: RATIO2 for n in PERIOD_NAMES.values()},
      "Average Sharpe ratio by design choice", bold=None)"""),
     code("""top = study.sort_values("rank_in").head(10)
 show(design_view(top[params + ["rank_in", "sharpe_in", "rank_out", "sharpe_out", "rank_pre", "sharpe_pre", "sharpe_full"]]),
-     DESIGN_FMT, "The ten designs with the highest in-sample Sharpe ratio (2010-17) and their ranks out of sample",
+     DESIGN_FMT, f"The ten designs with the highest in-sample Sharpe ratio ({P_IN}) and their ranks out of sample",
      bold=None, hide_index=True)
-small(f"<b>Rank correlation of the Sharpe ratio across {len(study)} designs (Spearman):</b> 2010-17 vs 2018-26 "
-      f"{rho('in', 'out'):+.2f}; 2010-17 vs 2000-09 {rho('in', 'pre'):+.2f}; 2018-26 vs 2000-09 {rho('out', 'pre'):+.2f}. "
+small(f"<b>Rank correlation of the Sharpe ratio across {len(study)} designs (Spearman):</b> {P_IN} vs {P_OUT} "
+      f"{rho('in', 'out'):+.2f}; {P_IN} vs {P_PRE} {rho('in', 'pre'):+.2f}; {P_OUT} vs {P_PRE} {rho('out', 'pre'):+.2f}. "
       f"<b>Our design</b> (40%, N = 10, equal weight, developed HQ, silver and royalty included) ranks "
-      f"{int(d['rank_in'])} in 2010-17, {int(d['rank_out'])} in 2018-26 and {int(d['rank_pre'])} in 2000-09, "
+      f"{int(d['rank_in'])} in {P_IN}, {int(d['rank_out'])} in {P_OUT} and {int(d['rank_pre'])} in {P_PRE}, "
       f"of {len(study)}.")"""),
     md("""**Ranking by alpha t-stat instead of Sharpe.** The Sharpe ratio rewards a higher miner share in good gold
 years; the alpha t-stat (from the regression on 40% GDX / 60% IEF) measures return beyond that exposure, scaled by
@@ -717,8 +720,8 @@ PERIODS3 = ("in", "out", "pre")
 summary = {}
 for metric, label in [("sharpe", "Sharpe ratio"), ("tstat", "Alpha t-stat")]:
     rk = {p: study[f"{metric}_{p}"].rank(ascending=False, method="first") for p in PERIODS3}
-    summary[label] = {"Spearman in vs out (2018-26)": study[f"{metric}_in"].corr(study[f"{metric}_out"], method="spearman"),
-                      "Spearman in vs pre (2000-09)": study[f"{metric}_in"].corr(study[f"{metric}_pre"], method="spearman"),
+    summary[label] = {f"Spearman in vs out ({P_OUT})": study[f"{metric}_in"].corr(study[f"{metric}_out"], method="spearman"),
+                      f"Spearman in vs pre ({P_PRE})": study[f"{metric}_in"].corr(study[f"{metric}_pre"], method="spearman"),
                       "Designs above median in all three": len(above_median_both(study, metric, PERIODS3)),
                       **{f"Our design: rank {p}": int(rk[p][ours]) for p in PERIODS3},
                       **{f"Our design: {label} {p}": study.loc[ours, f"{metric}_{p}"] for p in PERIODS3}}
@@ -742,12 +745,12 @@ for metric, label in [("sharpe", "Sharpe ratio"), ("tstat", "alpha t-stat")]:
     show(design_view(both[cols].head(10)), DESIGN_FMT,
          f"Top 10 of the designs in the better half in all three periods, ranked by {label} (worst of the three ranks)",
          bold=None, hide_index=True, highlight=[ours])"""),
-    md("""**Disclosure.** The strategy's design choices were studied on historical data. Choosing the best of many
+    md(f"""**Disclosure.** The strategy's design choices were studied on historical data. Choosing the best of many
 backtested variants overstates expected performance (selection bias / backtest overfitting), so the prospectus
 reports the chosen design's in- and out-of-sample results and the full grid rather than only the best case. A
 t-stat of 2 is the bar for ONE test; across many designs some pass it by luck, so the best of the grid is judged
 against the stricter multiple-testing bar printed above. Picking a design from the "better half in all three
-periods" tables would also use 2018-2026 and 2000-2009, so they would then no longer be out-of-sample."""),
+periods" tables would also use 2018-{END_YEAR} and 2000-2009, so they would then no longer be out-of-sample."""),
 
     md(sec("checks", "Data and checks") + f"""
 Checks on the data behind the result: what the universe contains, the stand-ins used before some ETFs existed,
@@ -821,14 +824,14 @@ show(rules[["Rule", "Reason"]], None, "Hand-made exclusions and market-cap corre
 show(pd.Series({k: (f"until {v:%b %Y}" if v is not None else "whole sample") for k, v in data["proxy_until"].items()},
                name="Stand-in used").to_frame(), None, "Stand-in series used before each benchmark ETF existed", bold=None)"""),
     md(f"""**Out-of-sample years and later start dates.** First, the main run split into **2000-2009**, years not seen
-until the design was fixed (the cleanest out-of-sample test), and **2010-2026**, the years whose backtest was
+until the design was fixed (the cleanest out-of-sample test), and **2010-{END_YEAR}**, the years whose backtest was
 available while the universe and rebalancing were refined ({ref("study")} explains how; none was chosen on returns).
 Then the same strategy launched in the **first full month of GDX's own data** (June 2006, so the benchmark uses no
 stand-in; the date is read from the data below) or in **2010**, each run from scratch on the same data.
-2000-2026 covers a full gold cycle: the 2001-2011 bull market, the 2008 crash and the 2011-2015 bust."""),
+2000-{END_YEAR} covers a full gold cycle: the 2001-2011 bull market, the 2008 crash and the 2011-2015 bust."""),
     code("""split_rows = {}
-for label, lo, hi in [("2000-2009 (unseen before design was fixed)", "2000-01-01", "2009-12-31"),
-                      ("2010-2026 (backtest available during design)", "2010-01-01", END)]:
+for label, lo, hi in [(f"{REGIMES[0][0]} (unseen before design was fixed)", REGIMES[0][1], REGIMES[0][2]),
+                      (f"{Y_IN}-{Y_END} (backtest available during design)", STUDY_IN_START, END)]:
     m_ = (strat.index >= lo) & (strat.index <= hi)
     split_rows[f"Strategy, {label}"] = metrics(strat[m_], bench[PRIMARY_BENCH][m_], rf[m_])
     split_rows[f"{PRIMARY_BENCH}, {label}"] = metrics(bench[PRIMARY_BENCH][m_], bench[PRIMARY_BENCH][m_], rf[m_])
@@ -856,8 +859,10 @@ show(pd.DataFrame(sub_rows).T, PERF_FMT, "The same strategy launched later (each
 FX from `yfinance`, share counts from Yahoo and the SEC EDGAR API (dated by filing date, restated for splits), market
 cap = close × shares. Each month's counts are checked with past information only: a Yahoo count must be within
 0.5-2 times the latest SEC count filed so far (or its own recent median before any filing), and an SEC count 10 times
-away from recent counts is rejected as a units error. Before a company's first known count, the earliest count is
-back-filled: a disclosed look-ahead, needed because Yahoo's share history starts only in 2015-17 for many companies. It starts in 2010 because earlier share counts and several ETFs are not available, and its universe is our
+away from recent counts is rejected as a units error. For companies already trading in 2010, the earliest known count
+is back-filled to earlier months: a disclosed look-ahead, needed because Yahoo's share history starts only in 2015-17
+for many companies. A company that lists later becomes selectable once its first count is known, as in the
+Morningstar data. It starts in 2010 because earlier share counts and several ETFs are not available, and its universe is our
 own list of miners with Yahoo price history, so **it cannot hold miners that were acquired** (Goldcorp, Yamana,
 Kirkland Lake, Newcrest, Randgold, ...). Comparing it with the Morningstar run over the same months is a
 **data-source comparison, not a clean estimate of survivorship bias**: the gap mixes those missing companies, the

@@ -151,6 +151,17 @@ def test_share_count_check_uses_no_later_information():
     assert idx[3] not in core._check_share_counts(glitch, pd.Series(dtype=float))[0].index   # a one-month spike
 
 
+def test_new_listing_has_no_back_filled_count():
+    """A company already trading at the start gets its first count back-filled (flagged); one that lists later
+    has no count, so no market cap, until its first count is known (Zijin Gold International, 2025)."""
+    months = pd.date_range("2025-07-31", periods=5, freq="ME")
+    yfs = pd.Series([2.676e9], index=pd.to_datetime(["2025-10-31"]))
+    old, old_flag = core._fill_share_counts(yfs, pd.Series(dtype=float), months, listed_later=False)
+    new, new_flag = core._fill_share_counts(yfs, pd.Series(dtype=float), months, listed_later=True)
+    assert old.notna().all() and old_flag.tolist() == [True, True, True, False, False]
+    assert new.isna().tolist() == [True, True, True, False, False] and not new_flag.any()
+
+
 def test_yahoo_end_date_is_inclusive(monkeypatch):
     """Review #30: Yahoo's end is exclusive, so the model asks for one day more."""
     asked = {}
