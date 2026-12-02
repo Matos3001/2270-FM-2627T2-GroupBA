@@ -289,6 +289,11 @@ def _month_end(df: pd.DataFrame) -> pd.DataFrame:
     return df.resample("ME").last()
 
 
+def _yahoo_end(end: str) -> str:
+    """Yahoo's `end` is exclusive; the model's END is the last day to include, so ask for one day more."""
+    return (pd.Timestamp(end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+
+
 def load_prices(tickers: list[str], start: str = START, end: str = END) -> dict[str, pd.DataFrame]:
     """Daily yfinance data -> month-end split-adjusted close and total-return close, in USD.
 
@@ -298,7 +303,7 @@ def load_prices(tickers: list[str], start: str = START, end: str = END) -> dict[
     fx_needed = sorted({FX_TICKERS[c] for t, c in UNIVERSE["currency"].items()
                         if t in tickers and c != "USD"})
     first = pd.Timestamp(start) - pd.Timedelta(days=40)
-    raw = yf.download(tickers + fx_needed, start=first, end=end,
+    raw = yf.download(tickers + fx_needed, start=first, end=_yahoo_end(end),
                       auto_adjust=False, progress=False, threads=True)
     close = _month_end(raw["Close"])          # split-adjusted only -> for market cap
     adj = _month_end(raw["Adj Close"])        # split + dividend adjusted -> for returns
@@ -311,7 +316,7 @@ def load_prices(tickers: list[str], start: str = START, end: str = END) -> dict[
             break
         time.sleep(2 * (attempt + 1))
         for t in missing:
-            one = yf.download(t, start=first, end=end, auto_adjust=False, progress=False)
+            one = yf.download(t, start=first, end=_yahoo_end(end), auto_adjust=False, progress=False)
             if not one.empty:
                 close[t] = _month_end(one["Close"]).squeeze()
                 adj[t] = _month_end(one["Adj Close"]).squeeze()
@@ -335,23 +340,33 @@ def load_prices(tickers: list[str], start: str = START, end: str = END) -> dict[
 
 
 def _shares_yf(ticker: str, start: str, end: str) -> pd.Series:
-    """Share counts reported by Yahoo; monthly median removes its occasional spikes."""
+    """Share counts reported by Yahoo, on the dates Yahoo reports them (see _monthly_yahoo_shares)."""
     try:
-        s = yf.Ticker(ticker).get_shares_full(start=start, end=end)
+        s = yf.Ticker(ticker).get_shares_full(start=start, end=_yahoo_end(end))
     except Exception:
         return pd.Series(dtype=float)
     if s is None or s.empty:
         return pd.Series(dtype=float)
     s.index = pd.to_datetime(s.index).tz_localize(None)
-    return s.astype(float).resample("ME").median().dropna()
+    return s.astype(float).sort_index()
+
+
+def _monthly_yahoo_shares(daily: pd.Series, splits: pd.Series) -> pd.Series:
+    """Yahoo counts restated for splits on their own dates, THEN one value per month (the median removes
+    Yahoo's occasional spikes). Adjusting after the monthly step would miss a split later in the same month."""
+    if daily.empty:
+        return daily
+    return _split_adjust(daily, splits).resample("ME").median().dropna()
 
 
 _CIK_CACHE: dict[str, int] = {}
 
 
-def _shares_edgar(ticker: str) -> pd.Series:
-    """Cover-page share counts from SEC filings, dated by FILING date (point in time)."""
+def _shares_edgar(ticker: str) -> pd.DataFrame:
+    """Cover-page share counts from SEC filings: the count (val), the date it describes (as_of) and the
+    date it was filed (filed). See _monthly_sec_shares."""
     global _CIK_CACHE
+    empty = pd.DataFrame(columns=["val", "as_of", "filed"])
     try:
         if not _CIK_CACHE:
             j = requests.get("https://www.sec.gov/files/company_tickers.json",
@@ -359,14 +374,25 @@ def _shares_edgar(ticker: str) -> pd.Series:
             _CIK_CACHE = {v["ticker"]: int(v["cik_str"]) for v in j.values()}
         cik = _CIK_CACHE.get(ticker)
         if cik is None:
-            return pd.Series(dtype=float)
+            return empty
         facts = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
                              headers=SEC_HEADERS, timeout=30).json()
         vals = facts["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
     except Exception:
-        return pd.Series(dtype=float)
+        return empty
     df = pd.DataFrame(vals)
-    s = pd.Series(df["val"].astype(float).values, index=pd.to_datetime(df["filed"]))
+    filed = pd.to_datetime(df["filed"])
+    as_of = pd.to_datetime(df["end"]) if "end" in df else filed
+    return pd.DataFrame({"val": df["val"].astype(float), "as_of": as_of, "filed": filed})
+
+
+def _monthly_sec_shares(filings: pd.DataFrame, splits: pd.Series) -> pd.Series:
+    """SEC counts restated for splits using the date each count DESCRIBES, then dated by FILING date (when
+    the count became public, so point in time), one value per month (the latest filing)."""
+    if filings.empty:
+        return pd.Series(dtype=float)
+    adjusted = _split_adjust(pd.Series(filings["val"].to_numpy(), index=pd.DatetimeIndex(filings["as_of"])), splits)
+    s = pd.Series(adjusted.to_numpy(), index=pd.DatetimeIndex(filings["filed"]))
     return s.sort_index().resample("ME").last().dropna()
 
 
@@ -427,8 +453,8 @@ def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START
         lp = (last_price or {}).get(t)
         if lp is not None and lp < stale:         # prices stopped early: later splits never applied
             splits = splits[splits.index <= lp]
-        sec = _split_adjust(_shares_edgar(t), splits)
-        yfs = _drop_glitches(_split_adjust(_shares_yf(t, fetch_start, end), splits), sec)
+        sec = _monthly_sec_shares(_shares_edgar(t), splits)
+        yfs = _drop_glitches(_monthly_yahoo_shares(_shares_yf(t, fetch_start, end), splits), sec)
         s = yfs.combine_first(sec).reindex(yfs.index.union(sec.index).union(months)).sort_index()
         known = s.ffill()
         backfilled = known.isna()
@@ -441,7 +467,7 @@ def load_shares(tickers: list[str], months: pd.DatetimeIndex, start: str = START
 def load_rf(start: str = START, end: str = END) -> pd.Series:
     """Monthly risk-free return for month t+1, set from the T-bill yield at end of month t."""
     for attempt in range(4):
-        raw = yf.download(RF_TICKER, start=pd.Timestamp(start) - pd.Timedelta(days=40), end=end,
+        raw = yf.download(RF_TICKER, start=pd.Timestamp(start) - pd.Timedelta(days=40), end=_yahoo_end(end),
                           auto_adjust=False, progress=False)
         if not raw.empty:
             break
@@ -690,6 +716,25 @@ def _read_table(path: str) -> pd.DataFrame:
     return pd.read_csv(src)
 
 
+def _merge_repeated_secids(raw: pd.DataFrame) -> pd.DataFrame:
+    """One row per SecId when several export files repeat a security (e.g. a supplement): merged field by
+    field and month by month. A later file's value is used where it has one; earlier files fill the months
+    and fields it lacks, so a partial supplement never blanks a security's history. Where both files have
+    different values for the same month, the later file wins and a warning says how many cells differ."""
+    if not raw["SecId"].duplicated().any():
+        return raw
+    rep = raw[raw["SecId"].duplicated(keep=False)]
+    data_cols = [c for c in raw.columns if str(c).startswith(("Monthly Return", "Market Cap"))]
+    vals = rep[["SecId"] + data_cols].copy()
+    vals[data_cols] = vals[data_cols].apply(pd.to_numeric, errors="coerce")
+    differ = int((vals.groupby("SecId")[data_cols].nunique() > 1).to_numpy().sum())
+    if differ:
+        warnings.warn(f"{differ} monthly value(s) differ between export files for the same security; "
+                      "the later file's values are used.")
+    merged = raw.groupby("SecId", sort=False, as_index=False).last()      # last non-missing value per field
+    return merged[raw.columns]
+
+
 def _ms_delisting_month_ends(info: pd.DataFrame, order: list[str], labels: pd.Index,
                              months: pd.DatetimeIndex) -> dict:
     """{label: month-end of its delisting month} for companies whose every line has a delisting date
@@ -711,7 +756,7 @@ def _ms_wide(paths: str | list[str]) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
     """Read the export(s): static info per SecId, monthly returns and market caps (USD)."""
     paths = [paths] if isinstance(paths, str) else list(paths)
     raw = pd.concat([_read_table(p) for p in paths], ignore_index=True)
-    raw = raw.drop_duplicates("SecId", keep="last")
+    raw = _merge_repeated_secids(raw)
     rc = [c for c in raw.columns if str(c).startswith("Monthly Return")]
     cc = [c for c in raw.columns if str(c).startswith("Market Cap")]
 

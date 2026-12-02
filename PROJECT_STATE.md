@@ -166,7 +166,8 @@ assumptions, not complex throughout).
        start read from the data). #17 fixed in the engine (holdings = positive weights; the reference-engine test
        states this one deliberate difference) and in the app. Chart helpers `log_ticks`, `spread_labels` moved to
        core with tests.
-    4. Data/Yahoo: **#6 checked 2026-12-01, see `notes/yahoo-replication-check.md`**: Pan American and Alamos are
+    4. **DONE 2026-12-02: #25, #30, #46** (Yahoo replication now 5.8%, alpha 1.4%, t 2.21). **#6/#7 moved into the
+       Yahoo review (item 11; user, 2026-12-02)**; #34 waits for the export. Data/Yahoo: **#6 checked 2026-12-01, see `notes/yahoo-replication-check.md`**: Pan American and Alamos are
        on Yahoo; each missed one quarter (Jun / Sep 2024) because Hecla's SEC share count is 1,000x too large in
        two 2024 filings and `_drop_glitches` trusts SEC over Yahoo (Hecla held 3 quarters wrongly). Fix to decide
        with the user (sanity-check SEC counts too); #7 disclose; #25 before the supplement
@@ -180,7 +181,12 @@ assumptions, not complex throughout).
     Not ticked yet: #8 (explained; awaiting the tick), #6 / #35 / #5 (answered as above).
 11. **Before finishing: review the whole Yahoo (API-only) part** (user, 2026-12-01): loaders, share counts (SEC/Yahoo
     cross-check, the Hecla 1,000x case, back-filled early counts), the replication's results and the notebook's
-    wording about it. Starting point: `notes/yahoo-replication-check.md` and review items #6, #7, #30, #46.
+    wording about it. Starting point: `notes/yahoo-replication-check.md` and review items #6, #7 (#30, #46 done).
+    **Includes the #6/#7 fix** (moved here 2026-12-02): `_drop_glitches` trusts SEC blindly (Hecla 1,000x) and looks
+    ahead (backward-filled SEC reference; centred median). Proposed design: a point-in-time cross-check — each
+    month's count (either source) must be within 0.5-2x of the counts accepted over the previous 12 months; a genuine
+    jump (merger) is accepted once both sources agree or it persists 3 months. Design it together with the
+    back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
 - 2026-12-02 **Assumptions review finished** (all 23 agreed; sources checked). Risk-free for the main results = a

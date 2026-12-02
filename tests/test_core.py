@@ -118,6 +118,48 @@ def test_split_adjust_consolidation():
     assert adj.tolist() == [200.0, 200.0, 200.0]
 
 
+def test_split_adjusted_before_monthly_step():
+    """Review #46: a count on 5 June and a 2-for-1 split on 20 June give 200 at the June month-end."""
+    daily = pd.Series([100.0], index=pd.to_datetime(["2020-06-05"]))
+    splits = pd.Series([2.0], index=pd.to_datetime(["2020-06-20"]))
+    assert core._monthly_yahoo_shares(daily, splits).tolist() == [200.0]
+    # SEC: the count describes 31 May, filed 10 June -> restated for the split, available from June
+    filings = pd.DataFrame({"val": [100.0], "as_of": pd.to_datetime(["2020-05-31"]),
+                            "filed": pd.to_datetime(["2020-06-10"])})
+    sec = core._monthly_sec_shares(filings, splits)
+    assert sec.index.tolist() == [pd.Timestamp("2020-06-30")] and sec.tolist() == [200.0]
+
+
+def test_yahoo_end_date_is_inclusive(monkeypatch):
+    """Review #30: Yahoo's end is exclusive, so the model asks for one day more."""
+    asked = {}
+
+    def fake_download(tickers, start, end, **kw):
+        asked["end"] = end
+        idx = pd.to_datetime(["2026-08-31", "2026-09-29", "2026-09-30"])
+        return pd.DataFrame({"Close": [3.9, 4.0, 4.1]}, index=idx)
+    monkeypatch.setattr(core.yf, "download", fake_download)
+    core.load_rf("2026-08-01", "2026-09-30")
+    assert asked["end"] == "2026-10-01"
+
+
+def test_supplement_merges_by_month(tmp_path):
+    """Review #25: a supplement repeating a security fills and corrects months; it never blanks history."""
+    months = pd.date_range("2005-01-31", periods=3, freq="ME")
+    stock = {"Investment Type": "Stock", "Exchange Country": "Canada", "Business Country": "Canada",
+             "Morningstar Industry": "Gold", "Name": "Repeat", "SecId": "REP1"}
+    first = _fake_export([{**stock, "ret": [1.0, 2.0, None], "cap": [100, 110, None]}], months)
+    second = _fake_export([{**stock, "ret": [None, 2.5, 3.0], "cap": [None, None, 120]}], months)
+    p1, p2 = tmp_path / "a.csv", tmp_path / "b.csv"
+    first.to_csv(p1, index=False)
+    second.to_csv(p2, index=False)
+    with pytest.warns(UserWarning, match="1 monthly value"):
+        info, rets, mcap = core._ms_wide([str(p1), str(p2)])
+    assert len(info) == 1
+    assert rets["REP1"].tolist() == pytest.approx([0.01, 0.025, 0.03])     # Jan kept, Feb corrected, Mar added
+    assert (mcap["REP1"] / 1e6).tolist() == pytest.approx([100, 110, 120])
+
+
 def test_bond_mix_weights(data):
     res = core.backtest(data, miner_weight=0.4, bond={"SHY": 0.5, "TLT": 0.5})
     first = res["weights"].iloc[0]
