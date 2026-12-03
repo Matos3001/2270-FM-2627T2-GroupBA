@@ -7,7 +7,8 @@ Last updated: **2026-12-02 (after the readability review)**. **Read this first**
 except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
 went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time; now 30 code cells,
 25 with output, 8 figures) and, where relevant, `app.py`; 84 tests pass. All commits since `ee76951` are LOCAL ONLY:
-push when the user says (the app and Colab still run `ee76951` until then). DONE, NOT YET COMMITTED (2026-12-02):
+push when the user says (the app and Colab still run `ee76951` until then); **the push waits for the Morningstar
+export (user, 2026-12-03)**; pre-push checks passed that day (remote not ahead, no xlsx or token, requirements unchanged). DONE (commit `603340f`, 2026-12-03):
 readability review of the notebook code ("readable by someone with no tech background, output unchanged"):
 8 Sonnet reviewers, 290 proposals in `notes/readability-review/` (A-E = `core.py` by section, F-G = notebook cells,
 H = whole notebook); the user accepted all 11 decisions; 8 Sonnet implementers applied slices A-H, Opus did the
@@ -143,8 +144,8 @@ assumptions, not complex throughout).
      `END` itself (the brief asks for explicit dates).
    - *Already dynamic (checked):* headline and every computed finding, the Jun-2006 start, the Jul-2017 clean
      window, the peer start, fee labels, the app's study periods and its Yahoo mode.
-9. **Before submission (added 2026-12-02):** AI_USE_LOG rows for all of this session's work (assumptions review,
-   review verification, Yahoo check, sign-off page, source checks — none logged yet; AGENTS rule 8); fill the
+9. **Before submission (added 2026-12-02):** ~~AI_USE_LOG rows for the assumptions review, review verification,
+   Yahoo check, sign-off page and source checks~~ (logged: the "2026-11-29 to 2026-12-02" row; checked 2026-12-03); fill the
    notebook's `[group name]` / `[names]`; final fresh-Colab run (Tests 1 and 2 again) and app check after the last
    push; git tag of the submitted version (#34); graders invited to the app and repo; token revoked after grading.
 
