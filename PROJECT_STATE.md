@@ -123,9 +123,8 @@ assumptions, not complex throughout).
    vs +2.4 pt, 9.3% for the self-built index); IEF before Aug-2002 = Bloomberg US Treasury 7-10y − 0.15% (TE 0.21% vs
    2.16% for VFITX). **Headline moved: alpha 1.5% (t 2.52) → 1.7% (t 2.88), benchmark 6.9% → 6.7%** (the self-built
    index overstated the 2000-06 benchmark). Not obtainable: Normandy, Franco-Nevada Mining Corp, TVX (empty), Sons of
-   Gwalia (no caps) → #7 rewritten; every `ASSUMPTIONS.md` figure re-measured. **Open, for the user:** the 2026-11-27
-   decision also listed FTSE Gold Mines as a separate comparison series; not added, as GDX's pre-2006 history is now
-   that index (a second row would nearly duplicate GDX). Add it only if the user wants it.
+   Gwalia (no caps) → #7 rewritten; every `ASSUMPTIONS.md` figure re-measured. FTSE Gold Mines as a separate
+   comparison series (2026-11-27 decision) not added: GDX's pre-2006 history is now that index (user: fine, 2026-12-03).
 6. ~~Yahoo review~~ **DONE 2026-12-02** (item 11): #6/#7 fixed, #22 final.
 7. Then: report doc refresh, prospectus results pack, Sonnet HQ check (on standby), two-repo plan.
 8. **Review that all code is dynamic (user, 2026-12-02: "a good model won't be static").** Go through `core.py`,
@@ -201,7 +200,8 @@ assumptions, not complex throughout).
 8. Later (user): two repositories — keep THIS repo private as the data repo (the CSV is in its history); create a
    NEW public code repo with fresh history and no data; `REPO_RAW_URL` points at the data repo; Streamlit deploys
    from the code repo with `GITHUB_TOKEN` as a Streamlit secret.
-9. Later: prospectus results pack (key tables and figures, headline numbers, one-page method summary).
+9. ~~Prospectus results pack~~ not needed (user, 2026-12-03): colleagues take every prospectus number from the
+   Colab notebook, so each one must be in it.
 10. **ChatGPT review of `ee76951` (49 items)** — all verified by Claude (2026-11-30); the user signed off item by item
     in the sign-off page (claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb, db collection `responses`; 45 ticked). **Every
     item gets fixed; nothing is "low priority"** (user). **No work until the assumptions review is finished** (user,
