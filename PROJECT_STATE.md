@@ -6,17 +6,19 @@ Last updated: **2026-12-02 (after the readability review)**. **Read this first**
 **WHERE WE ARE (2026-12-02):** work-plan steps 1-4, 6 and 8 are DONE (source checks; all 49 ChatGPT-review items
 except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
 went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time; now 30 code cells,
-25 with output, 8 figures) and, where relevant, `app.py`; 86 tests pass. All commits since `ee76951` are LOCAL ONLY:
-push when the user says (the app and Colab still run `ee76951` until then; the push had waited for the export, now
-merged: step 5, 2026-12-03, headline alpha 1.7% (t 2.88)); pre-push checks to repeat before pushing (remote not
-ahead, no xlsx or token, requirements unchanged). DONE (commit `603340f`, 2026-12-03):
+25 with output, 8 figures) and, where relevant, `app.py`; 86 tests pass. **PUSHED 2026-12-03** (`ee76951..52718e4`,
+after the pre-push checks): GitHub, the app and Colab now have the full export and the readable notebook (headline
+alpha 1.7%, t 2.88). Colleagues must reopen the notebook from GitHub in Colab (old Colab copies do not update).
+Push only when the user says; before each push: remote not ahead, no xlsx or token, requirements unchanged. DONE (commit `603340f`, 2026-12-03):
 readability review of the notebook code ("readable by someone with no tech background, output unchanged"):
 8 Sonnet reviewers, 290 proposals in `notes/readability-review/` (A-E = `core.py` by section, F-G = notebook cells,
 H = whole notebook); the user accepted all 11 decisions; 8 Sonnet implementers applied slices A-H, Opus did the
 layout and the `backtest` rewrite and reviewed every diff for accuracy. Proof: every network answer recorded once and
 replayed; the final files give byte-identical notebook outputs (113 code outputs incl. every chart image), and the app
 shows identical values with the old and new `core.py` (77 elements); a live run differs only in the Yahoo chart
-image (live Yahoo data drift). No headline number moved. NEXT: step 7 (report doc refresh,
+image (live Yahoo data drift). No headline number moved. **REMAINING (user, 2026-12-03):** (1) the open group decisions (Section 4 item 4; the
+user expects the current state to stay); (2) clean up `AI_USE_LOG.md` for the graders; (3) at the end, move to a
+new clean repository without the old files (Section 3 step 9, grader-view cleanup). Earlier list, for reference: step 7 (report doc refresh,
 prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
 delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
 blocked Claude from removing it). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
@@ -172,13 +174,13 @@ assumptions, not complex throughout).
 2. Grader access: invite graders' emails to the Streamlit app (Sharing); decide repo access (collaborators, or the
    two-repo plan below); hand the read-only token over with the submission; revoke after grading.
 3. Give Claude: group name, member names (notebook title placeholders), deadline (+ internal freeze a day earlier).
-4. Group decisions open: confirm the design history with every member; keep silver (decided: kept, revisit only on
-   design grounds); fund name; institutional minimum ticket (about $10m mentioned); whether retail includes
-   distribution commissions; ask Moodle whether AI may suggest strategy ideas. (Bond sleeve: decided 2026-12-01.)
-   Tell colleagues: the prospectus must name the US government as an issuer above 35% in a prominent statement
-   (UCITS Art. 54; `ASSUMPTIONS.md` note), and the fund must be FATCA-compliant (#15). **Group decision:** does the
-   fund have a listed (ETF) share class? Without one (or ≥50% Irish/US ownership) US dividends are withheld at 30%,
-   not 15% (US-Ireland treaty Art. 23; #12).
+4. **Decided 2026-12-03 (user):** fund name NovaSBE Bullion & Bond (kept); institutional minimum $10m; retail
+   0.45% all-in with no distributor commission (clean class); no listed (ETF) share class (#12 updated). Still open,
+   for the group: confirm the design history with every member; ask Moodle whether AI may suggest strategy ideas.
+   (Silver kept; bond sleeve decided 2026-12-01.) Tell colleagues: the prospectus must name the US government as an
+   issuer above 35% in a prominent statement (UCITS Art. 54; `ASSUMPTIONS.md` note), the fund must be
+   FATCA-compliant (#15), and with no listed class US dividends are withheld at 30% unless at least 50% of the fund
+   is Irish- or US-owned (#12).
 5. Decisions waiting on the user: #8 tick (explained; the fix is in since batch 1); the Hecla/SEC share-count fix (options in `notes/yahoo-replication-check.md`, decide
    in the Yahoo review).
 6. Prospectus split (agreed approach): user + Claude produce a results pack and own "Strategy & data" and "Results &
@@ -251,6 +253,9 @@ assumptions, not complex throughout).
     back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-03 **Fund terms:** name NovaSBE Bullion & Bond kept; institutional minimum $10m; retail class without
+  distributor commission; no listed (ETF) share class (so US dividends: 15% only with ≥50% Irish/US ownership,
+  otherwise 30%; at most ~0.1% a year, not modelled; #12).
 - 2026-12-03 **Full export: closer stand-ins adopted** (user: "Go, both stand-ins"): FTSE Gold Mines for GDX before
   Jun-2006 (the #17 rule), Bloomberg US Treasury 7-10y for IEF before Aug-2002 (new); risk-free from the export's
   T-bill index. Headline alpha 1.5% (t 2.52) → 1.7% (t 2.88). Supersedes the 2026-11-27 entry that kept the
@@ -351,6 +356,8 @@ Sections 10-12 are framed as checks around the simple core (added 2026-12-02). H
 ## 10. Working rules and lessons (for the next session)
 - Concise answers; the user decides strategy and fund terms; Claude writes code; institutional framing; never search
   outside the repo; ask before committing or pushing (the user usually says "commit and push").
+- **After a push that changes `core.py`, reboot the Streamlit app** (Manage app → ⋮ → Reboot): the running process
+  keeps the old `core` module in memory (2026-12-03: AttributeError on `core.log_ticks` until rebooted).
 - **Before calling something new, check the repo and the export** (e.g. the ICE 7-10y index was already in the export).
 - **Measure before discussing:** run the effect of an assumption from the model first; never quote numbers from memory.
 - When the user challenges a claim, re-derive it rather than defend it (e.g. "six issues", "IEF as a measure").
