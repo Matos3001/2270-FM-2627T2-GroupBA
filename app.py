@@ -840,8 +840,8 @@ def study(source, version, bond, freq, c_us, c_intl, c_etf, fee, benchmark):
 
 
 # The study's alpha and t-stat use the sidebar's benchmark (not the window fallback above). A peer
-# fund's data start in Nov-2003 (read from the data), too late for the study's periods, so GDX (the closest passive gold-equity
-# series) stands in for it (group decision).
+# fund's data start in Nov-2003 (read from the data), too late for the study's periods, so GDX (the closest
+# passive gold-equity series; the FTSE Gold Mines index before GDX launched) stands in for it.
 GDX_NAME = next(c for c in series_full.columns if c.startswith("GDX"))
 study_bench = st.session_state["bench_choice"]
 peer_start = None
@@ -1013,8 +1013,9 @@ with tab_meth:
   investors lost access).
 * **Costs and fees:** trading costs per asset type on the amount traded at each rebalance; the fund fee accrues
   monthly. Share classes are priced all-in: fund fee + the bond ETF's own fee + trading costs (institutional 0.20%
-  = 0.08% fund fee + 0.09% IEF on the 60% sleeve + about 0.03% trading). Benchmarks are investable ETFs (Vanguard funds, LBMA gold, MSCI ACWI and a self-built GDX index stand in
-  before each launched); mixes are rebalanced on the strategy's schedule, with no costs.
+  = 0.08% fund fee + 0.09% IEF on the 60% sleeve + about 0.03% trading). Benchmarks are investable ETFs (before
+  each launched, a stand-in: Vanguard bond funds, the Bloomberg US Treasury 7-10 Year index for IEF, LBMA gold, MSCI
+  ACWI and the FTSE Gold Mines index for GDX); mixes are rebalanced on the strategy's schedule, with no costs.
 * **Peer fund:** Konwave Gold Equity (B USD share class), net of the fund's fees; an actively managed gold and silver
   equity fund with a small/mid-cap tilt, so a peer comparison, not a like-for-like benchmark.
 """)

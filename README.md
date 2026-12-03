@@ -29,14 +29,16 @@ fee + the bond ETF's own fee + trading costs; about 0.30% / 0.45% all-in for sta
 ## Data
 - **Main: Morningstar Direct export** (`MORNINGSTAR_FILES`): monthly total returns and month-end market caps,
   2000–2026, for every stock Morningstar classes as a gold or silver miner, **including delisted ones**, which
-  greatly reduces survivorship bias, plus the benchmark ETFs, pre-ETF stand-ins and the Konwave peer fund. Known
-  gaps remain: a few large 2000-04 miners are missing from the export (Normandy, the original Franco-Nevada, TVX
-  Gold, Sons of Gwalia; Polyus and Polymetal lack usable returns) and some market caps start late (assumption #7);
-  their effect is not measured.
+  greatly reduces survivorship bias, plus the benchmark ETFs, pre-ETF stand-ins, a 3-month T-bill index and the
+  Konwave peer fund. Known gaps remain: a few large 2000-04 miners cannot be obtained from Morningstar (no data for
+  Normandy, the original Franco-Nevada and TVX Gold; Sons of Gwalia has returns but no market caps), Polyus has
+  returns but no market caps, Polymetal only 2007-2012, and some market caps start late (assumption #7); their
+  effect is not measured.
 - **API-only replication from 2010** (`source="yahoo"`): Yahoo Finance via `yfinance` (prices, share counts, FX)
   and the SEC EDGAR XBRL API (share counts by filing date). Cannot hold miners acquired during the sample; its gap to
   the Morningstar run is a data-source comparison, not a clean survivorship estimate (assumption #22).
-- T-bill rate (`^IRX`) from Yahoo Finance in both.
+- T-bill rate: the 3-month T-bill index from the Morningstar export in the main run; the 13-week T-bill yield
+  (`^IRX`) from Yahoo Finance in the API-only replication.
 
 **Licence / access.** The Morningstar data may be shared with a small group only, so **the repository must stay
 private**. To run the notebook in Colab, add a read-only GitHub token as a Colab secret named `GITHUB_TOKEN`

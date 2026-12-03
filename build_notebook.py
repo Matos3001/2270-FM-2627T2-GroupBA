@@ -1156,9 +1156,9 @@ show(coverage, {"Max mcap ($bn)": num(1)}, f"The {len(coverage)} miners that wer
      "candidates at some quarter-end", bold=None)"""),
     md(f"""### {NUM["checks"]}.2 Stand-ins, cleaning, later start dates and an API-only replication
 **Benchmark stand-ins.** Before each benchmark ETF existed, a stand-in is used, and the real ETF from its first
-month: Vanguard Treasury / Total Bond funds for the bond ETFs (net of their own fees), the LBMA gold price and the
-MSCI ACWI index for GLD and ACWI, and for GDX a market-cap-weighted index of all gold and silver miners built from
-the Morningstar data (the last three net of the ETF's expense ratio).
+month: Vanguard Treasury / Total Bond funds for the bond ETFs (net of their own fees), except IEF, which uses the
+Bloomberg US Treasury 7-10 Year index it tracks; the LBMA gold price, the MSCI ACWI index and the FTSE Gold Mines index
+for GLD, ACWI and GDX (each index net of the ETF's expense ratio).
 
 **Cleaning the Morningstar universe.** The export is used as delivered except for the hand-made tables in the
 core code, each with its reason: duplicate share lines that carry a parent's whole market cap, non-precious

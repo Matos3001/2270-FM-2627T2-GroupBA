@@ -6,16 +6,17 @@ Last updated: **2026-12-02 (after the readability review)**. **Read this first**
 **WHERE WE ARE (2026-12-02):** work-plan steps 1-4, 6 and 8 are DONE (source checks; all 49 ChatGPT-review items
 except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
 went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time; now 30 code cells,
-25 with output, 8 figures) and, where relevant, `app.py`; 84 tests pass. All commits since `ee76951` are LOCAL ONLY:
-push when the user says (the app and Colab still run `ee76951` until then); **the push waits for the Morningstar
-export (user, 2026-12-03)**; pre-push checks passed that day (remote not ahead, no xlsx or token, requirements unchanged). DONE (commit `603340f`, 2026-12-03):
+25 with output, 8 figures) and, where relevant, `app.py`; 86 tests pass. All commits since `ee76951` are LOCAL ONLY:
+push when the user says (the app and Colab still run `ee76951` until then; the push had waited for the export, now
+merged: step 5, 2026-12-03, headline alpha 1.7% (t 2.88)); pre-push checks to repeat before pushing (remote not
+ahead, no xlsx or token, requirements unchanged). DONE (commit `603340f`, 2026-12-03):
 readability review of the notebook code ("readable by someone with no tech background, output unchanged"):
 8 Sonnet reviewers, 290 proposals in `notes/readability-review/` (A-E = `core.py` by section, F-G = notebook cells,
 H = whole notebook); the user accepted all 11 decisions; 8 Sonnet implementers applied slices A-H, Opus did the
 layout and the `backtest` rewrite and reviewed every diff for accuracy. Proof: every network answer recorded once and
 replayed; the final files give byte-identical notebook outputs (113 code outputs incl. every chart image), and the app
 shows identical values with the old and new `core.py` (77 elements); a live run differs only in the Yahoo chart
-image (live Yahoo data drift). No headline number moved. NEXT: step 5 (user's Morningstar export), step 7 (report doc refresh,
+image (live Yahoo data drift). No headline number moved. NEXT: step 7 (report doc refresh,
 prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
 delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
 blocked Claude from removing it). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
@@ -37,30 +38,30 @@ and the WORK PLAN · 4 Pending actions (by owner) · 5 Decisions log · 6 Assign
 Fund name (proposed, group to confirm): **NovaSBE Bullion & Bond** (app title, notebook title, README). Not renamed:
 the Streamlit URL, the GitHub repo name and the local folder.
 
-## 2. Current numbers (Morningstar data, institutional class 0.20% all-in; as of 2026-12-02, after review batch 2)
+## 2. Current numbers (Morningstar data, institutional class 0.20% all-in; as of 2026-12-03, full export)
 | | Strategy | 40% GDX / 60% IEF |
 |---|---|---|
-| CAGR | 8.4% (8.378%) | 6.9% (6.876%) |
-| Volatility | 16.1% | 15.9% |
-| Sharpe | 0.46 | 0.38 |
-| Alpha (t-stat) | **1.5% (2.52)** — was 1.4% (2.48) before review fixes #1, #2, #29 | – |
-| Beta / max drawdown | 1.00 / −33.5% | 1.00 / −38.0% |
+| CAGR | 8.4% (8.37%) | 6.7% (6.69%) |
+| Volatility | 16.1% | 16.0% |
+| Sharpe | 0.46 | 0.36 |
+| Alpha (t-stat) | **1.7% (2.88)** — was 1.5% (2.52) with the self-built GDX stand-in (see step 5, 2026-12-03) | – |
+| Beta / max drawdown | 0.99 / −33.5% | 1.00 / −37.9% |
 
 Share classes (all-in = fund fee + IEF's own fee on the 60% sleeve + trading costs): institutional 0.20% (fund fee
-0.08%, alpha t 2.52), standard 0.30% (0.18%, t 2.35), retail 0.45% (0.33%, t 2.09).
-By period: 2000-09 CAGR 14.4% vs 11.2% (alpha t 2.22); 2010-26 5.0% vs 4.4% (t 1.10). Turnover 47% a year two-way,
-trading costs about 0.03% a year.
-Launched Jun-2006 (GDX's first full month, user's choice): 5.98% vs 4.93%. Yahoo 2010+: CAGR 5.8%, alpha 1.4%
-(t 2.14) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison** (#22). Clean window from Jul-2017 (no
+0.08%, alpha t 2.88), standard 0.30% (0.18%, t 2.71), retail 0.45% (0.33%, t 2.44).
+By period: 2000-09 CAGR 14.4% vs 10.7% (alpha 3.2%, t 2.78); 2010-26 5.0% vs 4.4% (t 1.09). Turnover 47% a year
+two-way, trading costs about 0.03% a year.
+Launched Jun-2006 (GDX's first full month, user's choice): 6.0% vs 4.9% (t 1.92). Yahoo 2010+: CAGR 5.8%, alpha 1.4%
+(t 2.09; live data drift) vs Morningstar 2010+ 5.0%, 0.6% (t 1.09): a **data-source comparison** (#22). Clean window from Jul-2017 (no
 back-filled Yahoo holding): Yahoo 8.6% vs Morningstar 8.0%, of which **~0.4 pt is survivorship** (the Yahoo list lacks
-only acquired companies); `notes/yahoo-replication-check.md`. Gold 9.9%, GDX 8.2% (full sample). **Konwave only over
+only acquired companies); `notes/yahoo-replication-check.md`. Gold 9.9%, GDX 7.7% (full sample). **Konwave only over
 the 276 months both exist (Nov-2003 – Oct-2026): Konwave 9.0% vs the strategy 6.6%**; like for like, our miner
 selection at 100% made 9.1% (assumption #23). Strategy vs 60/40 ACWI/AGG (audited, no error; measured at the earlier
 0.15% fee): 8.3% vs 5.9% overall, 14.3% vs 3.5% in 2000-09, 4.9% vs 7.4% in 2010-26 — a gold-cycle exposure, present
 as period-dependent. Parameter study (720 designs; in-sample 2010-17, out-of-sample 2018-26 and 2000-09), **as in the
-current notebook** (2026-12-02, after batch 2): our design ranks 150 / 518 / 58 (Sharpe; 2000-09 rank was 49 before
-the batch-2 fixes changed the early benchmark and Homestake); best full-sample alpha t 3.26 < Bonferroni bar 3.86 (exact t); 72 / 93 designs above median in all three periods (older run; re-check after the fixes). The study's alpha follows the app's
-sidebar benchmark (peer fund → GDX; → FTSE Gold Mines once exported).
+current notebook** (2026-12-03, full export): our design ranks 150 / 518 / 58 (Sharpe); best full-sample alpha
+t 3.65 < Bonferroni bar 3.86 (exact t); 72 / 92 designs above median in all three periods (Sharpe / alpha t-stat). The
+study's alpha follows the app's sidebar benchmark (peer fund → GDX, whose pre-2006 history is now FTSE Gold Mines).
 
 ## 3. DONE 2026-12-02: assumptions review (`ASSUMPTIONS.md`), all 23 agreed — work plan at the end of this section
 Went through the model's 23 assumptions one by one with the user, measuring each effect before agreeing a wording.
@@ -76,8 +77,8 @@ assumptions, not complex throughout).
   (8-12 notes, rolled; Art. 54: ≥6 issues, ≤30% each; prospectus must name the US government in a prominent
   statement). Backtest keeps IEF on both sides (conservative by 0.06-0.08%/yr); real fund fees can be ~0.07% higher
   at the same all-in prices (~0.15% institutional). #14 rewritten; 5/10/40 footnote added to #9-10. Irish rules
-  confirmed 2026-12-02 (work plan step 1). **Work items:** add the "Treasuries held directly" sensitivity (ICE 7-10y
-  index, Mar-2016+); notebook wording for #40.
+  confirmed 2026-12-02 (work plan step 1). **Work items:** ~~the "Treasuries held directly" sensitivity~~ (dropped
+  2026-12-03, user: outside the work's scope; #14 states the effect as an estimate); notebook wording for #40.
 - **#15, #16, #17 agreed (2026-12-02).** #17 measured each stand-in against its ETF: bond funds within 0.2 pt/yr,
   gold 0.0, ACWI −0.5 pt, **GDX stand-in +2.4 pt/yr above GDX (TE 9%)**. Work item: when the export arrives, test
   FTSE Gold Mines as the GDX stand-in against ours (overlap 2006-2026) and keep whichever tracks GDX more closely.
@@ -101,8 +102,10 @@ assumptions, not complex throughout).
    resident, but gets 15% on US dividends only with a listed, regularly traded share class (ETF) or ≥50% Irish/US
    ownership; otherwise 30% (cost ≤ ~0.1%/yr, estimated). Canada for funds not confirmed.
 2. **DONE 2026-12-02: ChatGPT-review fixes**, batches 1-6 (Section 4 item 10), #39 and #40 wording; only #34
-   remains (needs the export's T-bill index; git tag at submission). **Still open from this step:** the "Treasuries
-   held directly" sensitivity (#14; ICE 7-10y index, Mar-2016+) — not yet built.
+   remains (needs the export's T-bill index; git tag at submission). The "Treasuries held directly" sensitivity (#14) was
+   dropped 2026-12-03 (user: outside the work's scope; #14 now gives the effect as an estimate). Still to do with the
+   export work: correct the stale bond-sleeve comment in `core.py` (above `FEE_CLASSES`; it still says the fund holds
+   the UCITS Treasury ETF, while #14 says the bonds are held directly).
 3. **DONE 2026-12-02: every `ASSUMPTIONS.md` figure re-measured** after the review fixes. Conclusions unchanged;
    one claim corrected: at the 0.2% hard close a 4% position reached **1.1%** of the smallest holding's cap once
    (Gabriel Resources, Mar-2002, after the delisting rule removed Homestake), not "never above ~1%"; the old
@@ -112,8 +115,17 @@ assumptions, not complex throughout).
 4. **DONE 2026-12-02: notebook additions** — "Model at a glance" table in the title cell; new Section 4 "Model
    assumptions" generated from the new "In short" column of `ASSUMPTIONS.md` (sync test); Sections 10-12 framed as
    checks around the core, the Yahoo replication as the no-licence route; data-table sample made dynamic.
-5. **When the export arrives:** merge (#25 check first), T-bill index vs ^IRX (#18), FTSE Gold Mines vs our GDX
-   stand-in (#17), rewrite #7, Sons of Gwalia failure case if needed.
+5. **DONE 2026-12-03: full export merged** (`morningstar/morningstar_monthly_v3.csv` replaces v2; footer rows dropped
+   by the loader). Versus v2: returns identical; 223 market caps revised (38 small miners; no holding changes); new
+   share lines mapped to their companies (AngloGold old ADR, Kinross NYSE, Polyus and Polymetal DRs; no effect).
+   Risk-free = the export's FTSE 3-month T-bill index (#18: Sharpe 0.462 → 0.458, alpha unchanged). Stand-ins (user:
+   "Go, both stand-ins"): GDX before Jun-2006 = FTSE Gold Mines − 0.51% (#17 rule: tracks GDX at +0.26 pt/yr, TE 5.2%,
+   vs +2.4 pt, 9.3% for the self-built index); IEF before Aug-2002 = Bloomberg US Treasury 7-10y − 0.15% (TE 0.21% vs
+   2.16% for VFITX). **Headline moved: alpha 1.5% (t 2.52) → 1.7% (t 2.88), benchmark 6.9% → 6.7%** (the self-built
+   index overstated the 2000-06 benchmark). Not obtainable: Normandy, Franco-Nevada Mining Corp, TVX (empty), Sons of
+   Gwalia (no caps) → #7 rewritten; every `ASSUMPTIONS.md` figure re-measured. **Open, for the user:** the 2026-11-27
+   decision also listed FTSE Gold Mines as a separate comparison series; not added, as GDX's pre-2006 history is now
+   that index (a second row would nearly duplicate GDX). Add it only if the user wants it.
 6. ~~Yahoo review~~ **DONE 2026-12-02** (item 11): #6/#7 fixed, #22 final.
 7. Then: report doc refresh, prospectus results pack, Sonnet HQ check (on standby), two-repo plan.
 8. **Review that all code is dynamic (user, 2026-12-02: "a good model won't be static").** Go through `core.py`,
@@ -144,18 +156,20 @@ assumptions, not complex throughout).
      `END` itself (the brief asks for explicit dates).
    - *Already dynamic (checked):* headline and every computed finding, the Jun-2006 start, the Jul-2017 clean
      window, the peer start, fee labels, the app's study periods and its Yahoo mode.
-9. **Before submission (added 2026-12-02):** ~~AI_USE_LOG rows for the assumptions review, review verification,
+9. **Before submission (added 2026-12-02):** **Grader-view cleanup (user, 2026-12-03: no internal notes visible to
+   the professors; done LAST, after all other work; approach to decide then: a clean submission repo (recommended) or cleaning in
+   place):** internal files (this tracker, `AGENTS.md`/`CLAUDE.md`,
+   `notes/`, `design/`, `morningstar/EXPORT_INSTRUCTIONS.md`) and git history (commit messages) are visible to anyone
+   with repo access, and the data token reads the whole repo it points at; grader-visible text still carries workflow
+   notes (`ASSUMPTIONS.md` title "agreed … with the group lead" and its Status column; `core.py` "Group decision
+   (2026-11-28)" and the stale bond-sleeve comment; README's list of agent files; `AI_USE_LOG.md` wording). ~~AI_USE_LOG rows for the assumptions review, review verification,
    Yahoo check, sign-off page and source checks~~ (logged: the "2026-11-29 to 2026-12-02" row; checked 2026-12-03); fill the
    notebook's `[group name]` / `[names]`; final fresh-Colab run (Tests 1 and 2 again) and app check after the last
    push; git tag of the submitted version (#34); graders invited to the app and repo; token revoked after grading.
 
 ## 4. Pending actions
 **User / group**
-1. Morningstar small export, then tell Claude the file name (save in `morningstar/`). **Full list with what to pick
-   in Direct: `morningstar/EXPORT_INSTRUCTIONS.md`, Step 5.** In short: a 3-month US T-bill index (e.g. ICE BofA US
-   3M Trsy Bill TR USD; name must contain "3M"/"3 Mon" and "T-Bill"/"Treasury Bill"), FTSE Gold Mines TR USD, Polyus,
-   Polymetal, old AngloGold ADR, Franco-Nevada Mining Corp, TVX Gold, Sons of Gwalia, Normandy, Kinross NYSE, and
-   optionally Bloomberg US Treasury 7-10 Year TR.
+1. ~~Morningstar Step 5 export~~ done 2026-12-03 (a full export; merged, Section 3 step 5).
 2. Grader access: invite graders' emails to the Streamlit app (Sharing); decide repo access (collaborators, or the
    two-repo plan below); hand the read-only token over with the submission; revoke after grading.
 3. Give Claude: group name, member names (notebook title placeholders), deadline (+ internal freeze a day earlier).
@@ -180,9 +194,8 @@ assumptions, not complex throughout).
 3. Sonnet agent: verify the HQ history of the 65 companies that ever ranked in the all-markets top 20 against public
    filings (supports assumption #2). On standby until the user says go.
 4. Refresh the group report doc (all numbers and decisions since 2026-11-27).
-5. When the export arrives: merge (map in `MS_TICKERS`/`MS_SAME`), convert to CSV, re-run everything, rewrite
-   assumption #7; if Sons of Gwalia enters the top 10 before its 2004 collapse, model its failure (final price or
-   write-down); make FTSE Gold Mines the study's stand-in for the peer fund; use the T-bill index as risk-free.
+5. ~~Merge the export~~ done 2026-12-03 (Section 3 step 5). Sons of Gwalia has no market caps, so it never enters
+   the top 10 and needs no failure case.
 6. Align `UNIVERSE` HQ labels in core.py with the user's (Alacer and Centamin US, Tahoe and Gatos Canada; no effect).
 7. ~~Rewrite or drop `morningstar/check_universe.py`~~ deleted 2026-12-02.
 8. Later (user): two repositories — keep THIS repo private as the data repo (the CSV is in its history); create a
@@ -238,6 +251,14 @@ assumptions, not complex throughout).
     back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-03 **Full export: closer stand-ins adopted** (user: "Go, both stand-ins"): FTSE Gold Mines for GDX before
+  Jun-2006 (the #17 rule), Bloomberg US Treasury 7-10y for IEF before Aug-2002 (new); risk-free from the export's
+  T-bill index. Headline alpha 1.5% (t 2.52) → 1.7% (t 2.88). Supersedes the 2026-11-27 entry that kept the
+  self-built GDX index.
+- 2026-12-03 **"Treasuries held directly" sensitivity (#14) dropped** (user: outside the work's scope). The fund
+  structure stays an Irish UCITS holding the bonds directly (QIAIF not taken up: it would drop the standard and
+  retail classes); #14 gives the IEF effect (about 0.06-0.08% a year, conservative) as an estimate from fees.
+  **Push waits for the Morningstar export.**
 - 2026-12-02 **Readability review: all 11 decisions accepted.** `core.py` shown in four notebook cells (Settings,
   Data, Strategy, Performance measures; the test joins them back to the file); setup and style cells folded in
   Colab; Yahoo cell split in three; plain names; lambdas and packed one-liners as plain steps; one new helper only
@@ -295,8 +316,8 @@ GitHub-hosted file "as long as a TA can run your code on their Colab session".
 | `app.py` | Streamlit app; start from the repo root. Light/dark switch is live (CSS `light-dark()`; charts recoloured by `chart_css()`). |
 | `ASSUMPTIONS.md` | Assumptions review (Section 3). |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI agent (CLAUDE.md imports AGENTS.md). |
-| `tests/test_core.py`, `tests/test_notebook.py` | 84 tests (2026-12-02; the notebook test fails unless every cell ran once, in order; one checks the reading guide is present): engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / t 2.48 / −33.5%). |
-| `morningstar/morningstar_monthly_v2.csv` | The data (xlsx git-ignored). |
+| `tests/test_core.py`, `tests/test_notebook.py` | 86 tests (2026-12-03; the notebook test fails unless every cell ran once, in order; one checks the reading guide is present): engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / 1.7% (t 2.88) / −33.5%). |
+| `morningstar/morningstar_monthly_v3.csv` | The data: full export of 2026-12-03 (the .xlsx is git-ignored, as is every .xlsx). |
 | `AI_USE_LOG.md`, `README.md`, `requirements*.txt`, `.streamlit/config.toml`, `design/` | Repo files. |
 
 Commands (from the repo root): `.venv\Scripts\python.exe -m pytest -q tests` · `.venv\Scripts\python.exe build_notebook.py` ·
@@ -310,8 +331,10 @@ Wide export (static columns + "Monthly Return YYYY-MM USD" + "Market Cap (in Mil
 from the data (Industry Gold/Silver + `MS_OTHER_PRECIOUS` whitelist); our names mapped by SecId (`MS_TICKERS`);
 secondary lines merged into the primary (`MS_SAME`); cleaning `MS_EXCLUDE` (25), `MS_MCAP_LIMIT` (10), `MS_COUNTRY`
 (4 companies); a company trades only in months with a real return; a held company with a missing month earns that
-month's T-bill. Stand-ins before ETFs: Vanguard funds (bonds), LBMA gold, MSCI ACWI NR (GR for 2000), self-built
-cap-weighted GDX. Risk-free: Yahoo `^IRX` (no T-bill index in the export yet). Colab reads the CSV from the private
+month's T-bill. Stand-ins before ETFs: Vanguard funds (bonds), Bloomberg US Treasury 7-10y (IEF), LBMA gold, MSCI
+ACWI NR (GR for 2000), FTSE Gold Mines (GDX); fallbacks if an export lacks them: VFITX and a self-built cap-weighted
+miner index. Risk-free: the export's FTSE 3-month T-bill index (Yahoo `^IRX` only in the Yahoo replication). The
+loader drops Morningstar's summary footer (rows without a SecId). Colab reads the CSV from the private
 repo via `REPO_RAW_URL` + the `GITHUB_TOKEN` secret; locally the file is read from disk.
 
 ## 9. Notebook structure (sections numbered from `ORDER` in `build_notebook.py`)

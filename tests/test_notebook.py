@@ -58,9 +58,9 @@ def test_headline_numbers_in_key_results_table():
                     if "text/html" in o.get("data", {}))
     key = re.search(r"Table 1\. Key results.*?</table>", html, flags=re.S).group(0)
     text = re.sub(r"<[^>]+>", " ", key)
-    # institutional class, 0.20% all-in (0.08% fund fee), group decision 2026-11-28; alpha 1.4% (t 2.48) ->
-    # 1.5% (t 2.52) on 2026-12-02 after review fixes #1 (delisting rule) and #2/#29 (missing returns at T-bill)
-    for number in ["8.4%", "6.9%", "0.46", "0.38", "1.5% (t 2.52)", "−33.5%"]:
+    # institutional class, 0.20% all-in (0.08% fund fee); with the full export: FTSE Gold Mines and Bloomberg
+    # 7-10y stand-ins before GDX and IEF existed, risk-free rate from the export's 3-month T-bill index
+    for number in ["8.4%", "6.7%", "0.46", "0.36", "1.7% (t 2.88)", "−33.5%"]:
         assert number in text, number
 
 

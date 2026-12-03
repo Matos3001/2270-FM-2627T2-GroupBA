@@ -250,10 +250,10 @@ COSTS_BPS = {"us": 5.0, "intl": 15.0, "etf": 1.0}
 #   Standard: 0.30% all-in -> fund fee 0.18%, between the DIY cost of the benchmark (0.25% with UCITS ETFs,
 #             0.29% with US ETFs) and the earlier 0.35%
 #   Retail: 0.45% all-in -> fund fee 0.33%
-# The Irish UCITS fund would hold the iShares $ Treasury Bond 7-10yr UCITS ETF (0.07%) and could charge about
-# 0.13% for the same 0.20% all-in. Competitor ETFs (Morningstar, prospectus net expense ratio): GDX 0.51%,
-# GDXJ 0.52%, SGDM 0.46%, RING 0.39%. Benchmark ETF returns are already net of their own
-# expense ratios, and peer-fund returns are net of their fees.
+# The real fund (an Irish UCITS) would hold 7-10 year US Treasuries directly, with no ETF fee layer, so it could
+# charge about 0.15% for the same 0.20% all-in (assumption #14). Competitor ETFs (Morningstar, prospectus net
+# expense ratio): GDX 0.51%, GDXJ 0.52%, SGDM 0.46%, RING 0.39%. Benchmark ETF returns are already net of their
+# own expense ratios, and peer-fund returns are net of their fees.
 FEE_CLASSES = {"Institutional (0.20% all-in)": 0.0008, "Standard (0.30% all-in)": 0.0018,
                "Retail (0.45% all-in)": 0.0033}
 MGMT_FEE = FEE_CLASSES["Institutional (0.20% all-in)"]   # the headline fund fee, used unless another class is chosen
@@ -273,7 +273,7 @@ DATA_SOURCE = "morningstar"
 # the licence allows sharing within a small group). None = not set; otherwise one file path or a list of paths,
 # inside the repository. It is a .csv converted from Direct's .xlsx by morningstar/convert_export.py:
 # identical data, loads ~20x faster. (The ": str | list[str] | None" is only a label for readers and tools.)
-MORNINGSTAR_FILES: str | list[str] | None = "morningstar/morningstar_monthly_v2.csv"
+MORNINGSTAR_FILES: str | list[str] | None = "morningstar/morningstar_monthly_v3.csv"
 # REPO_RAW_URL: where the repository's raw files are served, used when the file is not found locally (e.g. in
 # Colab). Private repository: a read-only access token is read from the GITHUB_TOKEN environment
 # variable (in Colab: a notebook secret), never stored in the code.
@@ -787,12 +787,15 @@ def load_comparators(csv: str, months: pd.DatetimeIndex) -> pd.DataFrame:
 #   AGG: broad US bond ETF;   ACWI: world stock ETF;   GLD: gold ETF;   GDX: gold-miners ETF;
 #   VFISX, VFITX, VUSTX, VBMFX: old Vanguard bond funds, used as stand-ins before the ETFs existed;
 #   IDX_GLD: gold price series;   IDX_ACWI_PR: MSCI ACWI price index (no dividends);
+#   IDX_FTSE_GOLD: FTSE Gold Mines index (gold miners worldwide), GDX's stand-in before GDX existed;
+#   IDX_UST710: Bloomberg US Treasury 7-10 Year index (the bonds IEF holds), IEF's stand-in before IEF existed;
 #   KONWAVE: a gold-equity fund we compare ourselves with.
 MS_SERIES = {
     "FEUSA00038": "SHY", "FOUSA069WU": "IEI", "FEUSA00039": "IEF", "FOUSA069WX": "TLH", "FEUSA0003A": "TLT",
     "FEUSA04ABS": "AGG", "FOUSA06OEZ": "ACWI", "FEUSA04AD2": "GLD", "FEUSA04AFG": "GDX",
     "FOUSA00FQN": "VFISX", "FOUSA00FQM": "VFITX", "FOUSA00FTW": "VUSTX", "FOUSA00FQH": "VBMFX",
     "FOUSA06E46": "IDX_GLD", "XIUSA000JH": "IDX_ACWI_PR", "F0GBR04H0X": "KONWAVE",
+    "F00000MC1M": "IDX_FTSE_GOLD", "F00001EM5E": "IDX_UST710",
 }
 # Two indices are recognised by their name rather than by a SecId (they were added to the export by a name
 # search; see morningstar/EXPORT_INSTRUCTIONS.md).
@@ -829,6 +832,11 @@ MS_TICKERS = {
     "0P0000NGQO": "ACA", "0P0000TN5J": "ACA", "0P0000S0FM": "PVG", "0P0001HD6Z": "PVG", "0P00005S5M": "ASR",
     "0P00005RYR": "SMF", "0P0000EAP8": "SMF", "0P00009FWM": "SAND", "0P0001EC98": "SAND",
     "0P00005S0J": "MAG", "0P0001EK2R": "MAG", "0P0001KWYL": "GATO", "0P0000OOR9": "TAHO",
+    # Further share lines of companies above; each only fills months its company's first line lacks.
+    "0P000000FX": "AU",                       # AngloGold Ashanti, old ADR (2000-2023)
+    "0P0000035H": "KGC",                      # Kinross Gold, NYSE line
+    "0P000093GS": "PLZL.ME", "0P0001B7AP": "PLZL.ME", "0P0001B8EW": "PLZL.ME",   # Polyus DRs: returns, no caps
+    "0P000093JZ": "POLY", "0P0000Q4RS": "POLY",                                  # Polymetal DRs: 2007-2012 only
 }
 # Same idea for companies we do not track by ticker: a secondary share line (Frankfurt, Stuttgart, OTC...)
 # is mapped to the company's home-exchange line, taken from the supplementary export.
@@ -1060,6 +1068,9 @@ def _ms_wide(paths: str | list[str]) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
     mcap: monthly market caps, one column per SecId, in US dollars (the file has millions)."""
     paths = [paths] if isinstance(paths, str) else list(paths)
     raw = pd.concat([_read_table(p) for p in paths], ignore_index=True)
+    # Morningstar ends an export with a summary footer (a blank row, "Summary Statistics" and percentile rows),
+    # which has no SecId: drop those rows.
+    raw = raw[raw["SecId"].notna()]
     raw = _merge_repeated_secids(raw)
     return_cols = [c for c in raw.columns if str(c).startswith("Monthly Return")]
     mcap_cols = [c for c in raw.columns if str(c).startswith("Market Cap")]
@@ -1233,18 +1244,19 @@ def load_morningstar(paths: str | list[str], start: str = START, end: str = END,
 # can start in 2000. From the ETF's first real month the real ETF return is used (iShares, SPDR or VanEck);
 # before it, the proxy is spliced in (see splice_proxies). All proxies come from the Morningstar export:
 #  - Bond ETFs: long-running Vanguard funds (Short-, Intermediate- and Long-Term Treasury; Total Bond
-#    Market), already net of their own fees;
-#  - GLD / ACWI: the LBMA gold price and the MSCI ACWI NR index (GR in 2000), minus the ETF's
-#    expense ratio;
-#  - GDX: built from the export itself, a market-cap-weighted index of all gold and silver
-#    miners (weights = previous month-end market cap), minus GDX's expense ratio.
+#    Market), already net of their own fees; except IEF, which uses the index it tracks (next point);
+#  - GLD, ACWI, GDX and IEF: an index minus the ETF's expense ratio: the LBMA gold price, the MSCI ACWI NR
+#    index (GR in 2000), the FTSE Gold Mines index and the Bloomberg US Treasury 7-10 Year index. These two
+#    track GDX and IEF far more closely than the earlier stand-ins (measured where both exist, assumption #17).
+#    If an export lacks them, GDX falls back to a market-cap-weighted index of all gold and silver miners in
+#    the export (weights = previous month-end market cap) and IEF to the Vanguard Intermediate-Term fund.
 # ETF -> its stand-in fund (a row of the export)
 FUND_PROXIES = {"SHY": "VFISX", "IEI": "VFITX", "IEF": "VFITX", "TLH": "VUSTX", "TLT": "VUSTX", "AGG": "VBMFX"}
-# ETF -> its stand-in index
-INDEX_PROXIES = {"GLD": "IDX_GLD", "ACWI": "IDX_ACWI"}
-# Yearly fee of each ETF (expense ratio) as a fraction: 0.0040 = 0.40% a year. For GDX, GLD and ACWI it is
-# deducted monthly (fee / 12) from the index stand-in, because an index earns the fee-free return (the bond
-# stand-ins are funds, already net of their fees). The app also uses the bond ETFs' fees in its all-in fee.
+# ETF -> its stand-in index; where the export has the index, it is used instead of the fund above
+INDEX_PROXIES = {"GLD": "IDX_GLD", "ACWI": "IDX_ACWI", "GDX": "IDX_FTSE_GOLD", "IEF": "IDX_UST710"}
+# Yearly fee of each ETF (expense ratio) as a fraction: 0.0040 = 0.40% a year. Where the stand-in is an index
+# (GLD, ACWI, GDX, IEF), the fee is deducted monthly (fee / 12), because an index earns the fee-free return
+# (the fund stand-ins are already net of their fees). The app also uses the bond ETFs' fees in its all-in fee.
 ETF_EXPENSE = {"GDX": 0.0051, "GLD": 0.0040, "SHY": 0.0015, "IEI": 0.0015, "IEF": 0.0015,
                "TLH": 0.0015, "TLT": 0.0015, "AGG": 0.0003, "ACWI": 0.0032}
 
@@ -1272,11 +1284,11 @@ def splice_proxies(rets: pd.DataFrame, mcap: pd.DataFrame | None = None,
                    universe: pd.DataFrame = UNIVERSE, rf: pd.Series | None = None) -> pd.DataFrame:
     """Fill each ETF's history before it existed with its stand-in (see the proxy tables above).
 
-    rf: monthly T-bill return, used by the GDX stand-in for members without a return that month.
+    rf: monthly T-bill return, used by the fallback GDX stand-in for members without a return that month.
     Records the switch-over month per ETF in rets.attrs["proxy_until"] (None = stand-in only).
     """
     rets = rets.copy()
-    # Step 1: build the stand-in series of each ETF.
+    # Step 1: build the stand-in series of each ETF: a fund first, replaced by an index where the export has one.
     stand_ins = {}
     for etf, fund in FUND_PROXIES.items():
         if fund in rets.columns:
@@ -1284,8 +1296,8 @@ def splice_proxies(rets: pd.DataFrame, mcap: pd.DataFrame | None = None,
     for etf, index_row in INDEX_PROXIES.items():
         if index_row in rets.columns:
             stand_ins[etf] = rets[index_row] - ETF_EXPENSE[etf] / 12
-    # The GDX stand-in is built from the miners' own market caps, so it needs them.
-    if mcap is not None:
+    # Fallback for GDX when the export has no FTSE Gold Mines index: build one from the miners' own market caps.
+    if "GDX" not in stand_ins and mcap is not None:
         miners = [c for c in universe.index[universe["metal"].isin(["gold", "silver"])] if c in mcap.columns]
         if miners:
             stand_ins["GDX"] = cap_weighted_index(rets, mcap, miners, rf) - ETF_EXPENSE["GDX"] / 12

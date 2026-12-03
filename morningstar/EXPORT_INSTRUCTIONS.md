@@ -102,7 +102,12 @@ that they cannot be ranked; this is stated in the notebook.
 
 Spot checks: Goldcorp Dec-2010 market cap ~$34bn; Yamana Dec-2010 ~$9.5bn.
 
-## Step 5 (added 2026-12-02): small export, still to do
+## Step 5 (added 2026-12-02): DONE 2026-12-03 as a full export (`morningstar_monthly_v3.csv`)
+Received: the T-bill index (FTSE Treasury Bill 3 Mon USD), FTSE Gold Mines TR USD, Bloomberg US Treasury 7-10 Yr TR USD,
+the old AngloGold ADR, Kinross NYSE (market caps still from Dec-2003), Polyus DRs (returns, no market caps) and one
+Polymetal DR (2007-2012). Not available in Morningstar: Normandy, Franco-Nevada Mining Corp and TVX Gold (empty), and
+Sons of Gwalia's market caps. The list below is kept for reference.
+
 Same columns and period as the main export (monthly total return USD and market cap, 2000 to the latest month).
 Save in `morningstar/` and tell Claude the file name.
 
@@ -125,9 +130,9 @@ Save in `morningstar/` and tell Claude the file name.
   emerging** from Business Country (MSCI classification); platinum/palladium names excluded.
 - Kept by hand in `core.py`, because a screen can't know them: which companies are **royalty/streaming**,
   AngloGold's Sept-2023 HQ move, and the Polyus write-off (Feb-2022).
-- Before each ETF launched: Vanguard funds for the bond ETFs (already net of fees); LBMA gold and MSCI ACWI for
-  GLD and ACWI (minus the ETF's expense ratio); for GDX, our own cap-weighted gold & silver miner index (minus
-  GDX's expense ratio). From each ETF's first month the real ETF is used.
+- Before each ETF launched: Vanguard funds for the bond ETFs (already net of fees), except IEF (Bloomberg US Treasury
+  7-10 Year index); LBMA gold, MSCI ACWI and FTSE Gold Mines for GLD, ACWI and GDX (each index minus the ETF's
+  expense ratio). From each ETF's first month the real ETF is used.
 - Coverage is checked in the notebook itself (the table of miners that were ever among the 15 largest
   developed-HQ candidates). The earlier `check_universe.py` script was removed on 2026-12-02 (review #42).
 

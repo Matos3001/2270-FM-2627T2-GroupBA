@@ -664,6 +664,37 @@ def test_built_gdx_cap_weighted():
     assert out.loc[idx[2], "GDX"] == 0.07                                                   # real GDX from launch
 
 
+def test_index_stand_ins_replace_fund_and_built_gdx():
+    """Where the export has the FTSE Gold Mines and Bloomberg 7-10y indices, they stand in for GDX and IEF (net
+    of the ETF's fee) instead of the self-built miner index and the Vanguard fund; other ETFs are unchanged."""
+    idx = pd.date_range("2001-01-31", periods=4, freq="ME")
+    rets = pd.DataFrame({"IEF": [np.nan, np.nan, 0.01, 0.02], "VFITX": [0.5] * 4,
+                         "IDX_UST710": [0.004, 0.005, 0.9, 0.9],
+                         "GDX": [np.nan, np.nan, 0.07, 0.01], "IDX_FTSE_GOLD": [0.03, -0.02, 0.9, 0.9],
+                         "NEM": [np.nan, 0.10, 0.00, 0.01]}, index=idx)
+    mcap = pd.DataFrame({"NEM": [300.0, 330.0, 330.0, 333.0]}, index=idx)    # enough to build a GDX index
+    out = core.splice_proxies(rets, mcap)
+    ief_fee, gdx_fee = core.ETF_EXPENSE["IEF"] / 12, core.ETF_EXPENSE["GDX"] / 12
+    assert out["IEF"].iloc[:2].tolist() == pytest.approx([0.004 - ief_fee, 0.005 - ief_fee])
+    assert out["GDX"].iloc[:2].tolist() == pytest.approx([0.03 - gdx_fee, -0.02 - gdx_fee])
+    assert out["IEF"].iloc[2:].tolist() == [0.01, 0.02] and out["GDX"].iloc[2:].tolist() == [0.07, 0.01]
+    assert out["IEI"].tolist() == rets["VFITX"].tolist()                      # IEI keeps the fund stand-in
+
+
+def test_loader_drops_summary_footer(tmp_path):
+    """Morningstar ends an export with summary rows that have no SecId; the loader leaves them out."""
+    months = pd.date_range("2005-01-31", periods=2, freq="ME")
+    stock = {"Investment Type": "Stock", "Exchange Country": "Canada", "Business Country": "Canada",
+             "Morningstar Industry": "Gold", "Name": "Miner", "SecId": "S1"}
+    table = _fake_export([{**stock, "ret": [1.0, 2.0], "cap": [100, 110]},
+                          {"Name": "Summary Statistics", "ret": [None, None]},
+                          {"Name": "Fiftieth Percentile", "ret": [1.5, 1.5], "cap": [105, 105]}], months)
+    path = tmp_path / "ms.csv"
+    table.to_csv(path, index=False)
+    info, rets, mcap = core._ms_wide(str(path))
+    assert list(info.index) == ["S1"] and list(rets.columns) == ["S1"] and list(mcap.columns) == ["S1"]
+
+
 def _fake_export(rows, months):
     """Wide Morningstar-style export: static columns + monthly return (%) and market cap ($m) columns."""
     recs = []
