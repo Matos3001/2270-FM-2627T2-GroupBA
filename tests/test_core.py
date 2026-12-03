@@ -854,7 +854,14 @@ def test_yahoo_start_guard():
 
 
 def test_notebook_contains_current_core():
+    """core.py is in the notebook unchanged: split over consecutive code cells (build_notebook.py cuts it at its
+    section banners), which joined back together give the file exactly."""
     nb = json.loads((ROOT / "FM_backtest.ipynb").read_text(encoding="utf-8"))
     src = (ROOT / "core.py").read_text(encoding="utf-8")
-    cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-    assert src in cells, "Notebook is out of date: run python build_notebook.py"
+    code_cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    first = next((i for i, c in enumerate(code_cells) if c.strip() and src.startswith(c)), None)
+    assert first is not None, "Notebook is out of date: run python build_notebook.py"
+    joined, k = "", first
+    while len(joined) < len(src) and k < len(code_cells):
+        joined, k = joined + code_cells[k], k + 1
+    assert joined == src, "Notebook is out of date: run python build_notebook.py"

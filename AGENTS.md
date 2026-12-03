@@ -17,7 +17,8 @@ Cursor, Copilot, ...) follows these rules.
 3. **No secrets in code.** Tokens come from the environment (`GITHUB_TOKEN`: Colab secret, Streamlit Cloud secrets
    or a local environment variable). Never write a token into a file, a commit or a log.
 4. **One source of truth.** `core.py` holds all logic; `build_notebook.py` pastes it verbatim into
-   `FM_backtest.ipynb`. After changing `core.py` or `build_notebook.py`: run `build_notebook.py`, then execute the
+   `FM_backtest.ipynb`, as four consecutive code cells cut at its section banners (Data, Strategy, Performance
+   measures; keep those banner lines as they are). After changing `core.py` or `build_notebook.py`: run `build_notebook.py`, then execute the
    notebook. A test fails if the notebook is out of sync.
 5. **Tests before every commit.** `python -m pytest -q tests` must pass. New logic gets a test.
 6. **Numbers don't change silently.** If a change moves any headline number in `PROJECT_STATE.md`, say so, explain

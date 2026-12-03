@@ -15,7 +15,7 @@ fee + the bond ETF's own fee + trading costs; about 0.30% / 0.45% all-in for sta
 ## Files
 | File | Purpose |
 |---|---|
-| `core.py` | Data loading, universe, point-in-time ranking, backtest, performance measures. Used by the app; copied verbatim into the notebook. |
+| `core.py` | Data loading, universe, point-in-time ranking, backtest, performance measures. Used by the app; copied verbatim into the notebook (four consecutive cells, one per section). |
 | `app.py` | Streamlit app: data source (Morningstar / Yahoo), miner/bond split, N, weighting, markets, silver/royalty switches, bond ETFs, rebalancing, costs, fee class, parameter study. |
 | `build_notebook.py` | Regenerates `FM_backtest.ipynb` from `core.py`, so the app and notebook always match. |
 | `tests/test_core.py` | Offline tests: no look-ahead, weights, costs, metrics, Morningstar loader, notebook in sync with `core.py`. |

@@ -62,3 +62,11 @@ def test_headline_numbers_in_key_results_table():
     # 1.5% (t 2.52) on 2026-12-02 after review fixes #1 (delisting rule) and #2/#29 (missing returns at T-bill)
     for number in ["8.4%", "6.9%", "0.46", "0.38", "1.5% (t 2.52)", "−33.5%"]:
         assert number in text, number
+
+
+def test_reading_guide_present():
+    """The glossary and the 'Where each section's code lives' table exist as headings, so the guide is not dropped."""
+    headings = [line for c in NB["cells"] if c["cell_type"] == "markdown"
+                for line in "".join(c["source"]).splitlines() if line.startswith("#")]
+    assert any("Glossary" in h for h in headings), "glossary heading missing: run build_notebook.py"
+    assert any("Where each section's code lives" in h for h in headings), "code-map heading missing"

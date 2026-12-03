@@ -1,13 +1,20 @@
 # Project state — tracker and handoff (FM 2270 group assignment, gold-miner strategy)
 
-Last updated: **2026-12-02 (before a compact)**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md`
+Last updated: **2026-12-02 (after the readability review)**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md`
 (all 23 assumptions agreed, with sources).
 
 **WHERE WE ARE (2026-12-02):** work-plan steps 1-4, 6 and 8 are DONE (source checks; all 49 ChatGPT-review items
 except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
-went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time, 25/25 cells) and,
-where relevant, `app.py`; 83 tests pass. All commits since `ee76951` are LOCAL ONLY: push when the user says (the app
-and Colab still run `ee76951` until then). NEXT: step 5 (user's Morningstar export), step 7 (report doc refresh,
+went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time; now 30 code cells,
+25 with output, 8 figures) and, where relevant, `app.py`; 84 tests pass. All commits since `ee76951` are LOCAL ONLY:
+push when the user says (the app and Colab still run `ee76951` until then). DONE, NOT YET COMMITTED (2026-12-02):
+readability review of the notebook code ("readable by someone with no tech background, output unchanged"):
+8 Sonnet reviewers, 290 proposals in `notes/readability-review/` (A-E = `core.py` by section, F-G = notebook cells,
+H = whole notebook); the user accepted all 11 decisions; 8 Sonnet implementers applied slices A-H, Opus did the
+layout and the `backtest` rewrite and reviewed every diff for accuracy. Proof: every network answer recorded once and
+replayed; the final files give byte-identical notebook outputs (113 code outputs incl. every chart image), and the app
+shows identical values with the old and new `core.py` (77 elements); a live run differs only in the Yahoo chart
+image (live Yahoo data drift). No headline number moved. NEXT: step 5 (user's Morningstar export), step 7 (report doc refresh,
 prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
 delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
 blocked Claude from removing it). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
@@ -230,6 +237,12 @@ assumptions, not complex throughout).
     back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-02 **Readability review: all 11 decisions accepted.** `core.py` shown in four notebook cells (Settings,
+  Data, Strategy, Performance measures; the test joins them back to the file); setup and style cells folded in
+  Colab; Yahoo cell split in three; plain names; lambdas and packed one-liners as plain steps; one new helper only
+  (`_allowed_miners`, used by `backtest`); dead code removed after proof; `select_top_n` / `eligible_at` kept
+  as the readable versions; constants above their use; arithmetic-risk items (G-52, D-11) skipped. Added: reading
+  guide, glossary (Section 1.1), "Where each section's code lives" map. Output must stay byte-identical.
 - 2026-12-02 **Capacity: hard close stays at 0.2%** of the developed-miner market value, after re-measurement showed
   a 4% position reached 1.1% of the smallest holding once (Mar-2002) and stayed below 1% otherwise.
 - 2026-12-02 **Assumptions review finished** (all 23 agreed; sources checked). Risk-free for the main results = a
@@ -276,18 +289,18 @@ GitHub-hosted file "as long as a TA can run your code on their Colab session".
 ## 7. Files and commands
 | File | Role |
 |---|---|
-| `core.py` | Single source of truth (pasted verbatim into the notebook): universe, Morningstar loader and cleaning tables, Yahoo loader, NumPy `backtest`, `benchmarks`/`mix_returns`, `param_study` (benchmark argument), metrics, fee classes (`FEE_CLASSES`, `MGMT_FEE`), presentation constants. |
+| `core.py` | Single source of truth (pasted verbatim into the notebook as four consecutive cells, cut at its section banners): universe, Morningstar loader and cleaning tables, Yahoo loader, NumPy `backtest`, `benchmarks`/`mix_returns`, `param_study` (benchmark argument), metrics, fee classes (`FEE_CLASSES`, `MGMT_FEE`), presentation constants. |
 | `build_notebook.py` | Generates `FM_backtest.ipynb`; edit this, never the .ipynb. After any core or builder change: build, execute, test. |
 | `app.py` | Streamlit app; start from the repo root. Light/dark switch is live (CSS `light-dark()`; charts recoloured by `chart_css()`). |
 | `ASSUMPTIONS.md` | Assumptions review (Section 3). |
 | `AGENTS.md` / `CLAUDE.md` | Rules for any AI agent (CLAUDE.md imports AGENTS.md). |
-| `tests/test_core.py`, `tests/test_notebook.py` | 70 tests (2026-12-02; the notebook test fails unless every cell ran once, in order): engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / t 2.48 / −33.5%). |
+| `tests/test_core.py`, `tests/test_notebook.py` | 84 tests (2026-12-02; the notebook test fails unless every cell ran once, in order; one checks the reading guide is present): engine = reference engine, loader, fees (all-in arithmetic), study periods and benchmark, notebook headline numbers in Table 1 (8.4% / t 2.48 / −33.5%). |
 | `morningstar/morningstar_monthly_v2.csv` | The data (xlsx git-ignored). |
 | `AI_USE_LOG.md`, `README.md`, `requirements*.txt`, `.streamlit/config.toml`, `design/` | Repo files. |
 
 Commands (from the repo root): `.venv\Scripts\python.exe -m pytest -q tests` · `.venv\Scripts\python.exe build_notebook.py` ·
 `.venv\Scripts\jupyter.exe nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 FM_backtest.ipynb`
-(~3 min). Then check the notebook has outputs (about 23 code cells with output, 8 figures, 0 errors). Git per user
+(~3 min). Then check the notebook has outputs (25 of 30 code cells with output, 8 figures, 0 errors). Git per user
 at `%LOCALAPPDATA%\Programs\Git` (no admin rights); no GitHub CLI. Before pushing: `git fetch` and check for remote
 commits (the Streamlit page once committed a `.devcontainer` folder).
 
@@ -301,7 +314,9 @@ cap-weighted GDX. Risk-free: Yahoo `^IRX` (no T-bill index in the export yet). C
 repo via `REPO_RAW_URL` + the `GITHUB_TOKEN` secret; locally the file is read from disk.
 
 ## 9. Notebook structure (sections numbered from `ORDER` in `build_notebook.py`)
-Title cell with a "Model at a glance" table · 1 Setup · 2 Strategy and data code · 3 Key results (Table 1, data
+Title cell with a "Model at a glance" table and a reading guide · 1 Setup (cell folded in Colab; 1.1 Glossary) ·
+2 Strategy and data code (`core.py` in four cells 2.1-2.4, each with an intro, then the "Where each section's code
+lives" map; the style cell after it is folded in Colab) · 3 Key results (Table 1, data
 note, costs and fees) · 4 Model assumptions (one line each, generated from the "In short" column of
 `ASSUMPTIONS.md`; a test keeps them equal) · 5 Portfolio (membership, current holdings, concentration) ·
 6 Cumulative performance · 7 Performance measures · 8 Returns by regime · 9 Drawdowns, turnover, costs ·
