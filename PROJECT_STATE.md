@@ -17,7 +17,7 @@ layout and the `backtest` rewrite and reviewed every diff for accuracy. Proof: e
 replayed; the final files give byte-identical notebook outputs (113 code outputs incl. every chart image), and the app
 shows identical values with the old and new `core.py` (77 elements); a live run differs only in the Yahoo chart
 image (live Yahoo data drift). No headline number moved. **REMAINING (user, 2026-12-03):** (1) the open group decisions (Section 4 item 4; the
-user expects the current state to stay); (2) clean up `AI_USE_LOG.md` for the graders; (3) at the end, move to a
+user expects the current state to stay); (2) ~~clean up `AI_USE_LOG.md` for the graders~~ done 2026-12-03 (15 rows, checked against the original); (3) at the end, move to a
 new clean repository without the old files (Section 3 step 9, grader-view cleanup). Earlier list, for reference: step 7 (report doc refresh,
 prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
 delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
