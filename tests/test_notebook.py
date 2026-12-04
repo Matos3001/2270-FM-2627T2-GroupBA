@@ -18,7 +18,7 @@ def test_every_code_cell_executed_in_order():
     """Every non-empty code cell ran, once, top to bottom in one session (counts 1, 2, 3, ...)."""
     counts = [c.get("execution_count") for c in CODE if "".join(c["source"]).strip()]
     missing = [i for i, n in enumerate(counts) if n is None]
-    assert not missing, f"{len(missing)} code cell(s) not executed: run nbconvert --execute (see AGENTS.md)"
+    assert not missing, f"{len(missing)} code cell(s) not executed: run nbconvert --execute (see README.md)"
     assert counts == list(range(1, len(counts) + 1)), "cells were not run once, top to bottom, in one session"
 
 

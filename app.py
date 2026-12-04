@@ -60,7 +60,7 @@ def chart_css() -> str:
 
 
 # Page-level styling Streamlit's theme can't express (chips, KPI tiles, card titles, small tables,
-# legend swatches), copied from design/mockup.html.
+# legend swatches), taken from the redesign mockup.
 # Light mode is a warm gold-tinted paper (page #FAF5E4, see .streamlit/config.toml). These page-only colours
 # replace the charts' neutral greys in the CSS variables; charts keep core.SEMANTIC so chart_css() still matches.
 PAGE_LIGHT = {"surface": "#FFFCF2", "border": "#E3D7AE", "track": "#EFE6CB"}
