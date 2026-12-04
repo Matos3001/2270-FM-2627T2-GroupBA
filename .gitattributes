@@ -1,4 +1,0 @@
-# Same line endings everywhere (Windows, Colab, Streamlit Cloud): LF in the repository and in checkouts.
-* text=auto eol=lf
-*.png binary
-*.xlsx binary
