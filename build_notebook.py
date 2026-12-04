@@ -30,8 +30,8 @@ def assumptions_rows() -> list[tuple[str, str, str]]:
 ASSUMPTIONS_TABLE = "| # | Area | In short |\n|---|---|---|\n" + "\n".join(
     f"| {n} | {area} | {short} |" for n, area, short in assumptions_rows())
 
-APP_URL = "https://goldminers.streamlit.app/"   # private: graders are invited by email
-REPO_URL = "https://github.com/Matos3001/2270-FM-2627T2-GroupBA"   # private: graders get access with the submission
+APP_URL = "https://goldminers.streamlit.app/"
+REPO_URL = "https://github.com/Matos3001/2270-FM-2627T2-GroupBA"
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell   # short names for "markdown cell" and "code cell"
 
@@ -130,7 +130,7 @@ cells = [
     md(f"""# NovaSBE Bullion & Bond: Strategy Backtest
 **2270 Financial Modeling: Group Assignment**
 
-Moodle group: *[group name]* · Members: *[names]*
+Moodle group: BA · Members: Gonçalo Lopes Vieira (80036), João Miguel Matos (78048), Joana Trindade (78091), Mariana Silva (78419), Philippa Sauer (84984)
 
 **Model at a glance**
 
@@ -147,7 +147,7 @@ Moodle group: *[group name]* · Members: *[names]*
 
 This notebook reproduces every number, table and figure in the prospectus. It runs top to bottom in a fresh
 Google Colab session (*Runtime → Run all*, about two minutes). Data: a **Morningstar Direct export** of monthly returns
-and market caps (every gold and silver miner since 2000, including delisted ones), kept in the project's **private**
+and market caps (every gold and silver miner since 2000, including delisted ones), kept in the project's
 GitHub repository and downloaded at run time; the T-bill rate and an API-only replication ({ref("checks")}) come from
 Yahoo Finance (`yfinance`) and the SEC EDGAR API.
 
@@ -175,18 +175,18 @@ Yahoo Finance (`yfinance`) and the SEC EDGAR API.
 Interactive app: {APP_URL} · Source code: {REPO_URL}"""),
 
     md(sec("setup", "Setup") + f"""
-**Access to the data (private repository).** The Morningstar licence allows the data to be shared with a small
-group only, so the repository is private. Before *Run all*, add the read-only token provided with the submission
-as a Colab secret: key icon in the left sidebar → *Add new secret* → name `GITHUB_TOKEN`, value = the token →
-enable *Notebook access*. The token is never written into the notebook and is revoked after grading.
+**Access to the data.** The data file is downloaded from the project's GitHub repository. The Morningstar data are
+licensed for this course project only. If the repository is private, add the read-only token as a Colab secret
+before *Run all*: key icon in the left sidebar → *Add new secret* → name `GITHUB_TOKEN`, value = the token →
+enable *Notebook access*. The token is never written into the notebook.
 
 **What the next cell does.** It only prepares the session, and you only have to press run; nothing needs changing. It
 installs the `yfinance` library. The notebook uses it for the replication on free data ({ref("checks")}), and for the
 T-bill rate if that rate is missing from the Morningstar export. It also copies the token from the Colab secret, so
-that the data file can be downloaded from the private repository. When it finishes it prints one line starting
+that the data file can be downloaded if the repository is private. When it finishes it prints one line starting
 "Environment ready", which gives the `yfinance` version and says whether the token was found. The data file is
-always looked for on disk first (in the current folder); only if it is not there is it downloaded from the private
-repository, and without the token that download, in {ref("key")}, stops with the message "The repository is private:
+always looked for on disk first (in the current folder); only if it is not there is it downloaded from the
+repository, and if the repository is private, without the token that download, in {ref("key")}, stops with the message "The repository is private:
 set the GITHUB_TOKEN secret"."""),
     code("""#@title Setup: install `yfinance` and read the data token (click to show the code)
 import os, subprocess, sys
@@ -196,7 +196,7 @@ install_result = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "
                                  "yfinance>=1.0"], capture_output=True, text=True)
 if install_result.returncode:
     print(install_result.stderr)
-# The token is a read-only password for the private data repository. In Colab it is kept in the "Secrets" panel;
+# The token is a read-only password for the data repository (needed only if it is private). In Colab it is kept in the "Secrets" panel;
 # copy it into the environment so the data loader can use it.
 if not os.environ.get("GITHUB_TOKEN"):
     try:

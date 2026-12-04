@@ -244,11 +244,11 @@ COSTS_BPS = {"us": 5.0, "intl": 15.0, "etf": 1.0}
 # The fund fee covers management, custody (safekeeping), administration and audit. It is accrued monthly
 # (fee/12 of assets). The numbers in FEE_CLASSES are stored as decimals per year: 0.0008 = 0.08% a year, and
 # they are only the fund fee: the other costs inside the all-in label are already in the returns.
-# Group decision (2026-11-28): share classes are priced ALL-IN, i.e. fund fee + the bond ETF's
+# Share classes are priced ALL-IN, i.e. fund fee + the bond ETF's
 # own fee inside its returns (IEF 0.15% x 60% = 0.09%) + trading costs (about 0.03% a year).
 #   Institutional (headline): 0.20% all-in -> fund fee 0.08%
-#   Standard: 0.30% all-in -> fund fee 0.18%, between the DIY cost of the benchmark (0.25% with UCITS ETFs,
-#             0.29% with US ETFs) and the earlier 0.35%
+#   Standard: 0.30% all-in -> fund fee 0.18%, just above the DIY cost of the benchmark (0.25% with UCITS ETFs,
+#             0.29% with US ETFs)
 #   Retail: 0.45% all-in -> fund fee 0.33%
 # The real fund (an Irish UCITS) would hold 7-10 year US Treasuries directly, with no ETF fee layer, so it could
 # charge about 0.15% for the same 0.20% all-in (assumption #14). Competitor ETFs (Morningstar, prospectus net
@@ -269,13 +269,13 @@ SEC_HEADERS = {"User-Agent": "FM-coursework-backtest research@example.com"}
 # universe is built from the data (see "Morningstar export" below). "yahoo" = API-only replication from 2010
 # (yfinance + SEC EDGAR), which cannot see acquired miners (survivorship bias).
 DATA_SOURCE = "morningstar"
-# MORNINGSTAR_FILES: the export, kept in the project's private GitHub repository (allowed by the instructors;
-# the licence allows sharing within a small group). None = not set; otherwise one file path or a list of paths,
+# MORNINGSTAR_FILES: the export, kept in the project's GitHub repository (the licence
+# allows sharing within a small group). None = not set; otherwise one file path or a list of paths,
 # inside the repository. It is a .csv converted from Direct's .xlsx by morningstar/convert_export.py:
 # identical data, loads ~20x faster. (The ": str | list[str] | None" is only a label for readers and tools.)
 MORNINGSTAR_FILES: str | list[str] | None = "morningstar/morningstar_monthly_v3.csv"
 # REPO_RAW_URL: where the repository's raw files are served, used when the file is not found locally (e.g. in
-# Colab). Private repository: a read-only access token is read from the GITHUB_TOKEN environment
+# Colab). If the repository is private, a read-only access token is read from the GITHUB_TOKEN environment
 # variable (in Colab: a notebook secret), never stored in the code.
 REPO_RAW_URL: str | None = "https://raw.githubusercontent.com/Matos3001/2270-FM-2627T2-GroupBA/main"
 
@@ -798,7 +798,7 @@ MS_SERIES = {
     "F00000MC1M": "IDX_FTSE_GOLD", "F00001EM5E": "IDX_UST710",
 }
 # Two indices are recognised by their name rather than by a SecId (they were added to the export by a name
-# search; see morningstar/EXPORT_INSTRUCTIONS.md).
+# search).
 MS_SERIES_BY_NAME = {"MSCI ACWI NR USD": "IDX_ACWI", "MSCI ACWI GR USD": "IDX_ACWI_GR"}
 # Risk-free rate: a 3-month US Treasury-bill total-return index row in the export (any index whose
 # name matches this pattern), used as the monthly risk-free return. Without it the 13-week T-bill
@@ -984,7 +984,7 @@ def _resolve(path: str) -> str:
     raise FileNotFoundError(f"{path} not found locally and REPO_RAW_URL is not set")
 
 
-# The token used below is a password for our private GitHub repository. It is sent ONLY to these three
+# The token used below is a password for our GitHub repository (when it is private). It is sent ONLY to these three
 # GitHub addresses, so it can never leak to any other website.
 GITHUB_HOSTS = {"raw.githubusercontent.com", "github.com", "api.github.com"}
 
@@ -992,7 +992,7 @@ GITHUB_HOSTS = {"raw.githubusercontent.com", "github.com", "api.github.com"}
 def _read_table(path: str) -> pd.DataFrame:
     """Read a .xlsx or .csv file from a local path or a web address and return it as a table.
 
-    If the address is in our private GitHub repository, a personal access token (a GitHub password) is read
+    If the address is in our GitHub repository (when it is private), a personal access token (a GitHub password) is read
     from the environment variable GITHUB_TOKEN and sent with the request. The token is sent only over HTTPS
     and only to GitHub's own hosts (GITHUB_HOSTS), never to any other address."""
     # Step 1: find the file. Step 2: download it if it is a web address. Step 3: read it as Excel or CSV.
