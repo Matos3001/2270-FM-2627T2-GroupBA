@@ -1,43 +1,65 @@
 # Project state — tracker and handoff (FM 2270 group assignment, gold-miner strategy)
 
-Last updated: **2026-12-02 (after the readability review)**. **Read this first**, then `AGENTS.md` (rules) and `ASSUMPTIONS.md`
-(all 23 assumptions agreed, with sources).
+Last updated: **2026-12-04 (handoff before a compact)**. **Read this first**, then `AGENTS.md` (rules) and
+`ASSUMPTIONS.md` (all 23 assumptions agreed, with sources).
 
-**WHERE WE ARE (2026-12-02):** work-plan steps 1-4, 6 and 8 are DONE (source checks; all 49 ChatGPT-review items
-except #34; every assumption figure re-measured; notebook additions; Yahoo review; "all code dynamic"). Every change
-went into `core.py` → `build_notebook.py` → `FM_backtest.ipynb` (rebuilt AND executed each time; now 30 code cells,
-25 with output, 8 figures) and, where relevant, `app.py`; 86 tests pass. **PUSHED 2026-12-03** (`ee76951..52718e4`,
-after the pre-push checks): GitHub, the app and Colab now have the full export and the readable notebook (headline
-alpha 1.7%, t 2.88). Colleagues must reopen the notebook from GitHub in Colab (old Colab copies do not update).
-Push only when the user says; before each push: remote not ahead, no xlsx or token, requirements unchanged. DONE (commit `603340f`, 2026-12-03):
-readability review of the notebook code ("readable by someone with no tech background, output unchanged"):
-8 Sonnet reviewers, 290 proposals in `notes/readability-review/` (A-E = `core.py` by section, F-G = notebook cells,
-H = whole notebook); the user accepted all 11 decisions; 8 Sonnet implementers applied slices A-H, Opus did the
-layout and the `backtest` rewrite and reviewed every diff for accuracy. Proof: every network answer recorded once and
-replayed; the final files give byte-identical notebook outputs (113 code outputs incl. every chart image), and the app
-shows identical values with the old and new `core.py` (77 elements); a live run differs only in the Yahoo chart
-image (live Yahoo data drift). No headline number moved. **REMAINING (user, 2026-12-03):** (1) the open group decisions (Section 4 item 4; the
-user expects the current state to stay); (2) ~~clean up `AI_USE_LOG.md` for the graders~~ done 2026-12-03 (15 rows, checked against the original); (3) at the end, move to a
-new clean repository without the old files (Section 3 step 9, grader-view cleanup). Earlier list, for reference: step 7 (report doc refresh,
-prospectus results pack, Sonnet HQ check, two-repo setup), step 9 (submission prep incl. the push). User to-do:
-delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake; the safety check
-blocked Claude from removing it). Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done)
-and the WORK PLAN · 4 Pending actions (by owner) · 5 Decisions log · 6 Assignment · 7 Files and commands ·
-8 Data handling · 9 Notebook structure · 10 Working rules and lessons.
+**WHERE WE ARE (2026-12-04, evening):**
+- **All work is committed and pushed** (the 2026-12-04 commit "Notebook text slips fixed; prospectus review").
+  Untracked and never to be committed unless the user says: `NovaSBE_Bullion_Bond_Prospectus_v5.docx`, `_v6.docx`
+  (the colleagues' drafts) and `2270_FM_group_assignment_v2.pdf` (the brief). Add files by name only.
+- **Headline (institutional 0.20% all-in, full export):** CAGR 8.4% vs benchmark 6.7%, Sharpe 0.46 vs 0.36, alpha 1.7%
+  (t 2.88), max drawdown -33.5% vs -37.9% (Section 2). 86 tests pass; notebook 30 code cells, 25 with output, 8 figures.
+- **Done 2026-12-04:** prospectus v5/v6 reviewed against the brief and the notebook (Claude doc
+  https://claude.ai/artifact/T2ZqgLsr8FD5XTW3KMtV2Y: tabs v7 draft, v6, Rebuild plan, Review, v5). Four notebook text
+  slips fixed (no result changed): holdings Finding now "Newmont and Barrick Mining were held in every quarter"; growth
+  Finding "invested at the end of Jan 2000"; #7 and #21 one-liners match their full text (2000-03 holdings, beta 0.99).
+- **NEXT: the prospectus, rebuilt from scratch (call it v8) - PLAN IT WITH THE USER FIRST, no drafting until agreed.**
+  The user rejected v7 (Claude's draft): it read like a factsheet. Agreed for v8 (user, 2026-12-04):
+  - Start from the results the Colab notebook shows, and mention some things the app shows.
+  - It is a prospectus, not a factsheet: no current-holdings table; describe the **investment policy** (what the fund
+    may hold, eligibility, the two sleeves) to meet the brief's "state the underlying assets".
+  - "Is this fund for you?" box dropped; use **"Profile of a typical investor"** (clientele, objectives, horizon, risk).
+  - An **"Investment thesis and process"** section. The group's thesis (user): average out the risk of gold miners with
+    Treasuries, and enjoy the returns of gold miners. Then the rule and rebalancing.
+  - Interpretation of every measure **folded into the results text** (no separate interpretation section/table).
+  - **Annualised average return = the whole-period return annualised (the CAGR)**, per the user; the notebook's
+    "Mean return (ann.)" (mean monthly x 12 = 9.3%) is NOT how fund returns are reported. Open point for the plan:
+    whether the notebook's tables should relabel CAGR as the annualised average return and how to treat the 9.3% column
+    (the Sharpe ratio uses the arithmetic mean). Do not change the notebook until the user decides.
+  - Share-class minimums ($10m institutional, $1m standard, $10,000 retail open to anyone) are fund terms only; they
+    have no relevance to the tests and stay out of the notebook.
+  - Clients: institutional investors and wealth managers (private banks, family offices). AI section: say what AI did,
+    never what it did not do; the AI log is reviewed later (separately).
+  - Writing in the deliverable: human, flowing prose; essentials only. Chat replies stay structured (memory note).
+  - Brief limits: 7 content pages + optional cover, references and app evidence inside; brief PDF is in the repo root.
+- **Then:** (1) group: each member confirms the design history (no Moodle question, user 2026-12-04); (2) AI log review;
+  (3) at the very end, the grader-view cleanup: a new clean repository (deliverables only, fresh history, data in a
+  data-only repo the token reads; app redeployed; `REPO_RAW_URL` and Colab/app links change) plus the submission
+  steps (Section 3 step 9: group/member names in the notebook title, final fresh-Colab run, git tag, graders invited,
+  token handed over and revoked after grading).
+- **Rules learned:** push only when the user says, after the pre-push checks (remote not ahead, no xlsx or token,
+  requirements unchanged); reboot the Streamlit app after any push that changes `core.py` (Section 10); no internal
+  notes in files graders see; plan with the user before drafting deliverables.
+- User to-do: delete the stray folder `C:\JOAOMA~1` (only `placeholder.txt`, created by Claude by mistake).
+
+Sections: 1 Where things live · 2 Current numbers · 3 Assumptions review (done) and the WORK PLAN · 4 Pending actions
+(by owner) · 5 Decisions log · 6 Assignment · 7 Files and commands · 8 Data handling · 9 Notebook structure ·
+10 Working rules and lessons.
 
 ## 1. Where things live
 | What | Where | Status |
 |---|---|---|
-| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`; GitHub still at `ee76951`; 11 local commits since (2026-12-02), NOT pushed — see `git log ee76951..HEAD` |
+| Repo (local) | `C:\Users\Joao Matos\Documents\fm-gold-miners` | git, branch `main`; pushed (GitHub `main` = `a65c1c1` on 2026-12-04) |
 | ChatGPT-review sign-off page | https://claude.ai/artifact/XiXaSdGiCZczMo43qTPPFb | the user's tick and comment per item (db collection `responses`) |
 | Repo (GitHub, PRIVATE) | https://github.com/Matos3001/2270-FM-2627T2-GroupBA | commits signed `Joao Matos <98672169+Matos3001@users.noreply.github.com>` (repo-local config); Git Credential Manager holds the sign-in |
 | Streamlit app (private) | https://goldminers.streamlit.app/ | deployed 2026-11-27 from `main`; redeploys on push; graders must be invited by email; sleeps after 12 h idle |
 | Colab | `FM_backtest.ipynb` uploaded to Colab + secret `GITHUB_TOKEN` | Test 1 (no token → clear message) and Test 2 (with token) both passed 2026-11-27 |
-| Group progress report (Claude doc) | https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo | **STALE**: still 0.15% fee, 8.3% CAGR, t 2.36; refresh in work-plan step 7 (headline now 8.4%, alpha 1.5%, t 2.52) |
+| Group progress report (Claude doc) | https://claude.ai/artifact/UEPC8epW54ySYXzM5BTQPo | **STALE**: still 0.15% fee, 8.3% CAGR, t 2.36; refresh in work-plan step 7 (headline now 8.4%, alpha 1.7%, t 2.88) |
 | Old folder (backup only) | `...\OneDrive - Harrington Cooper\...\Group Project\code` | not updated any more; user may archive it |
-| Course brief | `2270_FM_group_assignment_v2.pdf`, in the OneDrive course folder | outside the repo |
+| Course brief | `2270_FM_group_assignment_v2.pdf`, copied to the repo root 2026-12-04 (also in the OneDrive course folder) | untracked: never commit |
+| Prospectus review (Claude doc) | https://claude.ai/artifact/T2ZqgLsr8FD5XTW3KMtV2Y | v5 text as suggestions + Review tab (fixes 1-21, status per fix); 2026-12-04 |
 
-Fund name (proposed, group to confirm): **NovaSBE Bullion & Bond** (app title, notebook title, README). Not renamed:
+Fund name (decided 2026-12-03): **NovaSBE Bullion & Bond** (app title, notebook title, README). Not renamed:
 the Streamlit URL, the GitHub repo name and the local folder.
 
 ## 2. Current numbers (Morningstar data, institutional class 0.20% all-in; as of 2026-12-03, full export)
@@ -253,6 +275,15 @@ assumptions, not complex throughout).
     back-filled early counts (27% of Yahoo holdings), then re-measure the replication and rewrite #22.
 
 ## 5. Decisions log (user / group; newest first)
+- 2026-12-04 **Prospectus:** colleagues' v6 (`NovaSBE_Bullion_Bond_Prospectus_v6.docx`, untracked) = v5 + punctuation
+  + new AI statement; reviewed in the Claude doc (Section 1). User: rebuild as v7 from an outline with a page budget,
+  then reconcile with v6. Decided: primary clients = institutional investors and wealth managers (private banks,
+  family offices); Section 1 = Key facts only (the brief asks for no executive summary); Standard class minimum $1m;
+  retail class open to anyone, minimum $10,000; no Moodle question, and v7 drops v6's sentence on what AI did not
+  do (user: say what was done, only what is essential). AI log reviewed later (fixes 1, 21). Writing style for v7
+  (user): human, flowing sentences joined by the reasoning, not a run of short statements. Still for the group: the
+  exact Moodle group name. Our side: put the fund terms (classes, minimums)
+  in the notebook (review fix 20).
 - 2026-12-03 **Fund terms:** name NovaSBE Bullion & Bond kept; institutional minimum $10m; retail class without
   distributor commission; no listed (ETF) share class (so US dividends: 15% only with ≥50% Irish/US ownership,
   otherwise 30%; at most ~0.1% a year, not modelled; #12).

@@ -556,11 +556,16 @@ ax.set_yticks(range(held.shape[1]), [cname(uni.loc[t, "name"]) for t in held.col
 tick_positions = [i for i, date in enumerate(held.index) if date.month == 12 and date.year % 5 == 0]
 ax.set_xticks(tick_positions, [held.index[i].year for i in tick_positions])
 ax.grid(False)
-almost_always_held = [uni.loc[t, "name"] for t in held.columns if held[t].mean() > 0.9]   # in over 90% of quarters
+# Companies held in over 90% of quarters, most often held first (ties keep the order of first entry)
+share_held = held.mean().sort_values(ascending=False, kind="stable")
+almost_always_held = [uni.loc[t, "name"] for t in share_held.index if share_held[t] > 0.9]
+top_two_always = len(almost_always_held) >= 2 and (share_held.iloc[:2] == 1).all()
+how_often = "in every quarter" if top_two_always else "in almost every quarter"
 finding(f"{held.shape[1]} different miners entered the top 10 over {len(held)} quarterly rebalances" +
-        (f"; {' and '.join(almost_always_held[:2])} were held in almost every quarter." if almost_always_held else "."))
+        (f"; {' and '.join(almost_always_held[:2])} were held {how_often}." if almost_always_held else "."))
 titled(fig, f"{held.shape[1]} miners were in the top 10 at some point" +
-       (f"; {' and '.join(almost_always_held[:2])} almost throughout" if almost_always_held else ""),
+       (f"; {' and '.join(almost_always_held[:2])} {'throughout' if top_two_always else 'almost throughout'}"
+        if almost_always_held else ""),
        "Holdings after each quarterly rebalance (coloured = held), in order of first entry")
 plt.show()
 quarters_held = held.sum()
@@ -680,7 +685,7 @@ ax.margins(x=0)
 end_labels(ax, wealth, log=True, values=True)
 final_values = wealth.ffill().iloc[-1]
 # the series names below are the ones in SERIES
-finding(f"$1 invested in {wealth.index[0]:%b %Y} grew to ${final_values['Strategy']:.2f} in the strategy, against "
+finding(f"$1 invested at the end of {wealth.index[0]:%b %Y} grew to ${final_values['Strategy']:.2f} in the strategy, against "
         f"${final_values[PRIMARY_BENCH]:.2f} in the benchmark, ${final_values['GDX (VanEck Gold Miners)']:.2f} in GDX "
         f"and ${final_values['Gold (GLD; LBMA gold before 2004)']:.2f} in gold.")
 titled(fig, f"$1 grew to ${wealth['Strategy'].iloc[-1]:.2f} in the strategy and "
