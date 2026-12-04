@@ -1,7 +1,7 @@
 """Gold-miner / Treasury strategy: the data, the ranking, the backtest and the performance numbers.
 
-This one file is the single source of truth. The Streamlit app imports it, and build_notebook.py pastes it
-unchanged into the notebook (spread over four consecutive code cells, cut at the section banners "Data",
+This one file is the single source of truth. The Streamlit app imports it, and the notebook contains it
+unchanged (spread over four consecutive code cells, cut at the section banners "Data",
 "Strategy" and "Performance measures"), so the app and the notebook always compute the same numbers.
 
 The strategy in one paragraph (default settings): at the end of each quarter we look at the largest gold and
@@ -269,9 +269,8 @@ SEC_HEADERS = {"User-Agent": "FM-coursework-backtest research@example.com"}
 # universe is built from the data (see "Morningstar export" below). "yahoo" = API-only replication from 2010
 # (yfinance + SEC EDGAR), which cannot see acquired miners (survivorship bias).
 DATA_SOURCE = "morningstar"
-# MORNINGSTAR_FILES: the export, kept in the project's GitHub repository (the licence
-# allows sharing within a small group). None = not set; otherwise one file path or a list of paths,
-# inside the repository. It is a .csv converted from Direct's .xlsx by morningstar/convert_export.py:
+# MORNINGSTAR_FILES: the export, kept in the project's GitHub repository. None = not set; otherwise one file path or a list of paths,
+# inside the repository. It is a .csv converted from Direct's .xlsx export:
 # identical data, loads ~20x faster. (The ": str | list[str] | None" is only a label for readers and tools.)
 MORNINGSTAR_FILES: str | list[str] | None = "morningstar/morningstar_monthly_v3.csv"
 # REPO_RAW_URL: where the repository's raw files are served, used when the file is not found locally (e.g. in
@@ -1397,8 +1396,7 @@ def select_top_n(mcap: pd.DataFrame, t: pd.Timestamp, n: int, eligible: list[str
     """Return the tickers of the n largest eligible miners by market cap at month-end t.
 
     This is the readable version of the selection rule. `backtest` does the same thing inside its monthly
-    loop, with plain arrays, for speed; the tests check `backtest` against the original version of this rule,
-    kept in tests/test_core.py.
+    loop, with plain arrays, for speed; the project's tests check `backtest` against the original version of this rule.
 
     mcap: month-end market caps (rows = dates, columns = tickers); NaN = not trading.
     eligible: tickers allowed by the current settings (e.g. royalty companies on/off).
@@ -1457,7 +1455,7 @@ def eligible_at(t: pd.Timestamp, eligible: list[str], markets: str,
     """Candidates allowed at date t. markets='developed' keeps developed-market HQs only.
 
     This is the readable version of the headquarters rule. `backtest` applies the same rule to all dates at
-    once (`_allowed_miners`); the tests check both against the original version kept in tests/test_core.py.
+    once (`_allowed_miners`); the project's tests check both against the original version.
     """
     if markets == "all":
         return eligible
